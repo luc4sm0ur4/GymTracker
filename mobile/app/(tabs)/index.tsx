@@ -1,103 +1,285 @@
-import { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
-import api from '../../src/services/api';
+import { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { localDbService, WeeklyStats, WorkoutSession, Routine } from '../../src/services/localDbService';
 
-// Tipagem básica para o TypeScript não reclamar
-interface Exercise {
-  id: number;
-  name: string;
-  category: string;
-}
+const WEEK_DAYS_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
-export default function HomeScreen() {
-  const [exercises, setExercises] = useState<Exercise[]>([]);
+export default function DashboardHomeScreen() {
+  const router = useRouter();
+
+  const [weeklyStats, setWeeklyStats] = useState<WeeklyStats>({
+    completedThisWeek: 0,
+    targetWeekly: 4,
+    activeDays: [false, false, false, false, false, false, false],
+  });
+  const [latestSession, setLatestSession] = useState<WorkoutSession | null>(null);
+  const [routines, setRoutines] = useState<Routine[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    // Busca os exercícios no Django assim que a tela abre
-    api.get('exercises/')
-      .then((response) => {
-        setExercises(response.data);
-      })
-      .catch((error) => {
-        console.error("Erro ao buscar dados:", error);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+  const loadDashboardData = useCallback(() => {
+    try {
+      const stats = localDbService.getWeeklyStats(4);
+      const last = localDbService.getLatestWorkoutSession();
+      const allRoutines = localDbService.getRoutines();
+
+      setWeeklyStats(stats);
+      setLatestSession(last);
+      setRoutines(allRoutines);
+    } catch (error) {
+      console.error("Erro ao carregar dados do Dashboard:", error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
-  // Componente visual de cada item da lista
-  const renderItem = ({ item }: { item: Exercise }) => (
-    <View style={styles.card}>
-      <Text style={styles.exerciseName}>{item.name}</Text>
-      <Text style={styles.exerciseCategory}>{item.category}</Text>
-    </View>
+  useFocusEffect(
+    useCallback(() => {
+      loadDashboardData();
+    }, [loadDashboardData])
   );
+
+  const formatDate = (isoString: string) => {
+    const date = new Date(isoString);
+    return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
+
+  const calculateDurationMinutes = (startIso: string, endIso: string) => {
+    const start = new Date(startIso).getTime();
+    const end = new Date(endIso).getTime();
+    const diffMins = Math.round((end - start) / (1000 * 60));
+    return diffMins > 0 ? diffMins : 1;
+  };
+
+  const calculateSessionVolume = (session: WorkoutSession) => {
+    return session.logs.reduce((acc, l) => acc + (l.weight_kg * l.reps_completed), 0);
+  };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.headerTitle}>Exercícios</Text>
-      
+      {/* Cabeçalho com Atalhos: Histórico, Estatísticas e Configurações */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.greetingText}>BEM-VINDO AO</Text>
+          <Text style={styles.brandTitle}>GymTracker <Text style={styles.brandAccent}>PRO</Text></Text>
+        </View>
+
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/history')}>
+            <Ionicons name="time-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/progression')}>
+            <Ionicons name="stats-chart" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.iconBtnActive} onPress={() => router.push('./settings')}>
+            <Ionicons name="settings-outline" size={20} color="#00ff00" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {loading ? (
         <ActivityIndicator size="large" color="#00ff00" style={styles.loader} />
       ) : (
-        <FlatList
-          data={exercises}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
-          contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={<Text style={styles.emptyText}>Nenhum exercício encontrado.</Text>}
-        />
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => { setRefreshing(true); loadDashboardData(); }}
+              tintColor="#00ff00"
+              colors={['#00ff00']}
+              progressBackgroundColor="#121824"
+            />
+          }
+        >
+          {/* Card: Frequência Semanal e Metas */}
+          <View style={styles.widgetCard}>
+            <View style={styles.widgetHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="calendar-outline" size={18} color="#00ff00" />
+                <Text style={styles.widgetTitle}>META SEMANAL</Text>
+              </View>
+              <Text style={styles.widgetHighlight}>
+                {weeklyStats.completedThisWeek} / {weeklyStats.targetWeekly} treinos
+              </Text>
+            </View>
+
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressBar,
+                  { width: `${Math.min((weeklyStats.completedThisWeek / weeklyStats.targetWeekly) * 100, 100)}%` }
+                ]}
+              />
+            </View>
+
+            <View style={styles.weekDaysRow}>
+              {WEEK_DAYS_LABELS.map((dayLabel, index) => {
+                const isActive = weeklyStats.activeDays[index];
+                return (
+                  <View key={index} style={styles.dayCol}>
+                    <View style={[styles.dayDot, isActive && styles.dayDotActive]}>
+                      {isActive && <Ionicons name="checkmark" size={12} color="#000000" />}
+                    </View>
+                    <Text style={[styles.dayLabelText, isActive && styles.dayLabelTextActive]}>
+                      {dayLabel}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Card: Último Treino */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Última Sessão</Text>
+            {latestSession && (
+              <TouchableOpacity onPress={() => router.push('/history')}>
+                <Text style={styles.seeAllText}>Ver Histórico</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {latestSession ? (
+            <View style={styles.latestCard}>
+              <View style={styles.latestHeader}>
+                <View>
+                  <Text style={styles.latestRoutineName}>{latestSession.routine_name || 'Treino Concluído'}</Text>
+                  <Text style={styles.latestDate}>{formatDate(latestSession.start_time)}</Text>
+                </View>
+
+                {latestSession.routine_id && (
+                  <TouchableOpacity
+                    style={styles.repeatBtn}
+                    onPress={() => router.push(`/workout/${latestSession.routine_id}`)}
+                  >
+                    <Ionicons name="play" size={14} color="#000000" />
+                    <Text style={styles.repeatBtnText}>Repetir</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.metricsRow}>
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricLabel}>DURAÇÃO</Text>
+                  <Text style={styles.metricValue}>
+                    {calculateDurationMinutes(latestSession.start_time, latestSession.end_time)} min
+                  </Text>
+                </View>
+
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricLabel}>VOLUME TOTAL</Text>
+                  <Text style={styles.metricValue}>{calculateSessionVolume(latestSession)} kg</Text>
+                </View>
+
+                <View style={styles.metricItem}>
+                  <Text style={styles.metricLabel}>SÉRIES</Text>
+                  <Text style={styles.metricValue}>{latestSession.logs.length}</Text>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>Nenhum treino concluído ainda.</Text>
+            </View>
+          )}
+
+          {/* Atalho Rápido de Treinos */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Início Rápido</Text>
+            <TouchableOpacity onPress={() => router.push('/create-routine')}>
+              <Text style={styles.seeAllText}>+ Novo Treino</Text>
+            </TouchableOpacity>
+          </View>
+
+          {routines.length === 0 ? (
+            <TouchableOpacity style={styles.createRoutinePrompt} onPress={() => router.push('/create-routine')}>
+              <Ionicons name="add-circle-outline" size={32} color="#00ff00" />
+              <Text style={styles.createPromptText}>Cadastrar Minha Primeira Rotina</Text>
+            </TouchableOpacity>
+          ) : (
+            routines.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.routineStartCard}
+                onPress={() => router.push(`/workout/${item.id}`)}
+                activeOpacity={0.8}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.routineStartName}>{item.name}</Text>
+                  <Text style={styles.routineStartCount}>{item.exercises.length} exercícios vinculados</Text>
+                </View>
+
+                <View style={styles.playIconBox}>
+                  <Ionicons name="play" size={18} color="#000000" />
+                </View>
+              </TouchableOpacity>
+            ))
+          )}
+        </ScrollView>
       )}
     </View>
   );
 }
 
-// Design System Minimalista (Estilo Hevy/BeFit)
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000000', // True Black
-    paddingTop: 60,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    paddingHorizontal: 20,
-    marginBottom: 20,
-  },
-  listContainer: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-  },
-  card: {
-    backgroundColor: '#121212', // Cinza muito escuro
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#1E1E1E',
-  },
-  exerciseName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  exerciseCategory: {
-    fontSize: 14,
-    color: '#888888', // Texto secundário
-    marginTop: 4,
-  },
-  loader: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    color: '#888888',
-    textAlign: 'center',
-    marginTop: 40,
-  }
+  container: { flex: 1, backgroundColor: '#0B0E14' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
+  greetingText: { color: '#64748B', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
+  brandTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: 'bold' },
+  brandAccent: { color: '#00ff00' },
+  headerActions: { flexDirection: 'row', gap: 6 },
+  iconBtn: { backgroundColor: '#1E293B', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: '#334155' },
+  iconBtnActive: { backgroundColor: '#1E293B', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: '#00ff00' },
+
+  content: { padding: 20, paddingBottom: 40 },
+
+  widgetCard: { backgroundColor: '#121824', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#1E293B', marginBottom: 20 },
+  widgetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  widgetTitle: { color: '#64748B', fontSize: 11, fontWeight: 'bold', letterSpacing: 0.5 },
+  widgetHighlight: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' },
+  progressTrack: { height: 6, backgroundColor: '#1E293B', borderRadius: 3, overflow: 'hidden', marginBottom: 16 },
+  progressBar: { height: '100%', backgroundColor: '#00ff00', borderRadius: 3 },
+  weekDaysRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  dayCol: { alignItems: 'center', gap: 6 },
+  dayDot: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#1E293B', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#334155' },
+  dayDotActive: { backgroundColor: '#00ff00', borderColor: '#00ff00' },
+  dayLabelText: { color: '#64748B', fontSize: 11, fontWeight: 'bold' },
+  dayLabelTextActive: { color: '#00ff00' },
+
+  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 },
+  sectionTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+  seeAllText: { color: '#00ff00', fontSize: 13, fontWeight: 'bold' },
+
+  latestCard: { backgroundColor: '#121824', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#1E293B', marginBottom: 20 },
+  latestHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  latestRoutineName: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+  latestDate: { color: '#64748B', fontSize: 12, marginTop: 2 },
+  repeatBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#00ff00', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
+  repeatBtnText: { color: '#000000', fontWeight: 'bold', fontSize: 12 },
+  divider: { height: 1, backgroundColor: '#1E293B', marginVertical: 12 },
+  metricsRow: { flexDirection: 'row', justifyContent: 'space-around' },
+  metricItem: { alignItems: 'center' },
+  metricLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', marginBottom: 2 },
+  metricValue: { color: '#00ff00', fontSize: 15, fontWeight: 'bold' },
+
+  emptyCard: { backgroundColor: '#121824', borderRadius: 12, padding: 20, alignItems: 'center', borderWidth: 1, borderColor: '#1E293B', marginBottom: 20 },
+  emptyText: { color: '#64748B', textAlign: 'center', fontSize: 13 },
+
+  routineStartCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121824', borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#1E293B' },
+  routineStartName: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' },
+  routineStartCount: { color: '#64748B', fontSize: 12, marginTop: 2 },
+  playIconBox: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#00ff00', justifyContent: 'center', alignItems: 'center' },
+
+  createRoutinePrompt: { backgroundColor: '#121824', borderRadius: 12, padding: 24, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#1E293B', borderStyle: 'dashed' },
+  createPromptText: { color: '#00ff00', fontSize: 14, fontWeight: 'bold' },
+
+  loader: { flex: 1, justifyContent: 'center', alignItems: 'center' }
 });

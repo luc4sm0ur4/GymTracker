@@ -1,0 +1,725 @@
+import { db } from '../database/db';
+
+export interface Exercise {
+  id: number;
+  name: string;
+  category: string;
+}
+
+export interface RoutineExercise {
+  id: number;
+  routine_id: number;
+  exercise_id: number;
+  target_sets: number;
+  target_reps: string;
+  rest_time_seconds: number;
+  exercise_details: {
+    name: string;
+    category: string;
+  };
+}
+
+export interface Routine {
+  id: number;
+  name: string;
+  description: string;
+  exercises: RoutineExercise[];
+}
+
+export interface ExerciseLog {
+  id?: number;
+  exercise_id: number;
+  exercise_name: string;
+  set_number: number;
+  reps_completed: number;
+  weight_kg: number;
+}
+
+export interface WorkoutSession {
+  id: number;
+  routine_id: number | null;
+  routine_name: string;
+  start_time: string;
+  end_time: string;
+  logs: ExerciseLog[];
+}
+
+export interface ProgressionLog {
+  id: number;
+  exercise_id: number;
+  exercise_name: string;
+  set_number: number;
+  reps_completed: number;
+  weight_kg: number;
+  start_time: string;
+  routine_name: string;
+}
+
+interface WorkoutRoutineRow {
+  id: number;
+  name: string;
+  description: string;
+}
+
+export interface WeeklyStats {
+  completedThisWeek: number;
+  targetWeekly: number;
+  activeDays: boolean[]; // [Seg, Ter, Qua, Qui, Sex, Sáb, Dom]
+}
+
+interface RoutineExerciseRow {
+  id: number;
+  routine_id: number;
+  exercise_id: number;
+  target_sets: number;
+  target_reps: string;
+  rest_time_seconds: number;
+  exercise_name: string;
+  exercise_category: string;
+}
+
+interface WorkoutSessionRow {
+  id: number;
+  routine_id: number | null;
+  routine_name: string;
+  start_time: string;
+  end_time: string;
+}
+
+interface ExerciseLogRow {
+  id: number;
+  session_id: number;
+  exercise_id: number;
+  exercise_name: string;
+  set_number: number;
+  reps_completed: number;
+  weight_kg: number;
+}
+
+export interface BackupData {
+  version: number;
+  exportedAt: string;
+  exercises: Exercise[];
+  routines: any[];
+  routine_exercises: any[];
+  workout_sessions: any[];
+  exercise_logs: any[];
+}
+
+export const localDbService = {
+  // --- EXERCÍCIOS ---
+  getExercises: (): Exercise[] => {
+    try {
+      let list = db.getAllSync<Exercise>('SELECT * FROM exercises ORDER BY name ASC;');
+      if (list.length === 0) {
+        db.execSync(`
+          INSERT INTO exercises (name, category) VALUES 
+            ('Supino Reto', 'Peito'),
+            ('Supino Inclinado Máquina', 'Peito'),
+            ('Puxada Alta', 'Costas'),
+            ('Remada Curvada', 'Costas'),
+            ('Agachamento Livre', 'Pernas'),
+            ('Leg Press 45°', 'Pernas'),
+            ('Elevação Lateral', 'Ombros'),
+            ('Rosca Direta', 'Bíceps'),
+            ('Tríceps Corda', 'Tríceps');
+        `);
+        list = db.getAllSync<Exercise>('SELECT * FROM exercises ORDER BY name ASC;');
+      }
+      return list;
+    } catch (err) {
+      console.error("Erro em getExercises:", err);
+      return [];
+    }
+  },
+
+  createExercise: (name: string, category: string): number => {
+    try {
+      const res = db.runSync('INSERT INTO exercises (name, category) VALUES (?, ?);', [name, category]);
+      console.log("LOG: Exercício criado com ID:", res.lastInsertRowId);
+      return res.lastInsertRowId;
+    } catch (err) {
+      console.error("Erro em createExercise:", err);
+      throw err;
+    }
+  },
+
+  // --- ROTINAS ---
+  getRoutines: (): Routine[] => {
+    try {
+      const routines = db.getAllSync<WorkoutRoutineRow>('SELECT * FROM workout_routines ORDER BY id DESC;');
+      
+      return routines.map((r: WorkoutRoutineRow): Routine => {
+        const exercises = db.getAllSync<RoutineExerciseRow>(`
+          SELECT re.id, re.routine_id, re.exercise_id, re.target_sets, re.target_reps, re.rest_time_seconds,
+                 e.name as exercise_name, e.category as exercise_category
+          FROM routine_exercises re
+          JOIN exercises e ON re.exercise_id = e.id
+          WHERE re.routine_id = ?
+          ORDER BY re.order_index ASC;
+        `, [r.id]);
+
+        return {
+          id: r.id,
+          name: r.name,
+          description: r.description,
+          exercises: exercises.map((ex: RoutineExerciseRow): RoutineExercise => ({
+            id: ex.id,
+            routine_id: ex.routine_id,
+            exercise_id: ex.exercise_id,
+            target_sets: ex.target_sets,
+            target_reps: ex.target_reps,
+            rest_time_seconds: ex.rest_time_seconds,
+            exercise_details: {
+              name: ex.exercise_name,
+              category: ex.exercise_category,
+            },
+          })),
+        };
+      });
+    } catch (err) {
+      console.error("Erro em getRoutines:", err);
+      return [];
+    }
+  },
+
+  getRoutineById: (id: number): Routine | null => {
+    try {
+      const routine = db.getFirstSync<WorkoutRoutineRow>(
+        'SELECT * FROM workout_routines WHERE id = ?;',
+        [id]
+      );
+      if (!routine) return null;
+
+      const exercises = db.getAllSync<RoutineExerciseRow>(`
+        SELECT re.id, re.routine_id, re.exercise_id, re.target_sets, re.target_reps, re.rest_time_seconds,
+               e.name as exercise_name, e.category as exercise_category
+        FROM routine_exercises re
+        JOIN exercises e ON re.exercise_id = e.id
+        WHERE re.routine_id = ?
+        ORDER BY re.order_index ASC;
+      `, [id]);
+
+      return {
+        id: routine.id,
+        name: routine.name,
+        description: routine.description,
+        exercises: exercises.map((ex: RoutineExerciseRow): RoutineExercise => ({
+          id: ex.id,
+          routine_id: ex.routine_id,
+          exercise_id: ex.exercise_id,
+          target_sets: ex.target_sets,
+          target_reps: ex.target_reps,
+          rest_time_seconds: ex.rest_time_seconds,
+          exercise_details: {
+            name: ex.exercise_name,
+            category: ex.exercise_category,
+          },
+        })),
+      };
+    } catch (err) {
+      console.error("Erro em getRoutineById:", err);
+      return null;
+    }
+  },
+
+  createRoutine: (name: string, description: string): number => {
+    try {
+      const res = db.runSync('INSERT INTO workout_routines (name, description) VALUES (?, ?);', [name, description]);
+      console.log("LOG: Rotina criada com ID:", res.lastInsertRowId);
+      return res.lastInsertRowId;
+    } catch (err) {
+      console.error("Erro em createRoutine:", err);
+      throw err;
+    }
+  },
+
+  deleteRoutine: (id: number) => {
+    try {
+      db.runSync('DELETE FROM routine_exercises WHERE routine_id = ?;', [id]);
+      db.runSync('DELETE FROM workout_routines WHERE id = ?;', [id]);
+      console.log(`LOG: Rotina (ID ${id}) e seus vínculos de exercícios foram apagados do banco com sucesso.`);
+    } catch (err) {
+      console.error("Erro em deleteRoutine:", err);
+    }
+  },
+
+  addExerciseToRoutine: (routineId: number, exerciseId: number, targetSets: number, targetReps: string, restTimeSeconds: number) => {
+    try {
+      const countRes = db.getFirstSync<{ total: number }>('SELECT COUNT(*) as total FROM routine_exercises WHERE routine_id = ?;', [routineId]);
+      const orderIndex = (countRes?.total || 0) + 1;
+
+      db.runSync(`
+        INSERT INTO routine_exercises (routine_id, exercise_id, target_sets, target_reps, rest_time_seconds, order_index)
+        VALUES (?, ?, ?, ?, ?, ?);
+      `, [routineId, exerciseId, targetSets, targetReps, restTimeSeconds, orderIndex]);
+      console.log(`LOG: Exercício (ID ${exerciseId}) vinculado à rotina (ID ${routineId}).`);
+    } catch (err) {
+      console.error("Erro em addExerciseToRoutine:", err);
+      throw err;
+    }
+  },
+
+  deleteRoutineExercise: (routineExerciseId: number) => {
+    try {
+      db.runSync('DELETE FROM routine_exercises WHERE id = ?;', [routineExerciseId]);
+      console.log(`LOG: Exercício vinculado (ID ${routineExerciseId}) foi removido da rotina.`);
+    } catch (err) {
+      console.error("Erro em deleteRoutineExercise:", err);
+    }
+  },
+
+  updateRoutineExerciseTarget: (id: number, targetSets: number, targetReps: string, restTimeSeconds: number) => {
+    try {
+      db.runSync(`
+        UPDATE routine_exercises 
+        SET target_sets = ?, target_reps = ?, rest_time_seconds = ?
+        WHERE id = ?;
+      `, [targetSets, targetReps, restTimeSeconds, id]);
+      console.log(`LOG: Metas do exercício vinculado (ID ${id}) atualizadas para ${targetSets} séries, ${targetReps} reps e ${restTimeSeconds}s de descanso.`);
+    } catch (err) {
+      console.error("Erro em updateRoutineExerciseTarget:", err);
+      throw err;
+    }
+  },
+
+  // --- SESSÕES E HISTÓRICO ---
+  saveWorkoutSession: (routineId: number, routineName: string, startTime: string, endTime: string, logs: ExerciseLog[]) => {
+    try {
+      const result = db.runSync(`
+        INSERT INTO workout_sessions (routine_id, routine_name, start_time, end_time)
+        VALUES (?, ?, ?, ?);
+      `, [routineId, routineName, startTime, endTime]);
+
+      const sessionId = result.lastInsertRowId;
+
+      for (const log of logs) {
+        db.runSync(`
+          INSERT INTO exercise_logs (session_id, exercise_id, exercise_name, set_number, reps_completed, weight_kg)
+          VALUES (?, ?, ?, ?, ?, ?);
+        `, [sessionId, log.exercise_id, log.exercise_name, log.set_number, log.reps_completed, log.weight_kg]);
+      }
+      console.log("LOG: Sessão de treino finalizada e registrada no histórico com ID:", sessionId);
+    } catch (err) {
+      console.error("Erro em saveWorkoutSession:", err);
+      throw err;
+    }
+  },
+
+  getWorkoutSessions: (): WorkoutSession[] => {
+    try {
+      const sessions = db.getAllSync<WorkoutSessionRow>('SELECT * FROM workout_sessions ORDER BY id DESC;');
+      
+      return sessions.map((s: WorkoutSessionRow): WorkoutSession => {
+        const logs = db.getAllSync<ExerciseLogRow>('SELECT * FROM exercise_logs WHERE session_id = ? ORDER BY id ASC;', [s.id]);
+        
+        return {
+          id: s.id,
+          routine_id: s.routine_id,
+          routine_name: s.routine_name,
+          start_time: s.start_time,
+          end_time: s.end_time,
+          logs: logs.map((l: ExerciseLogRow): ExerciseLog => ({
+            id: l.id,
+            exercise_id: l.exercise_id,
+            exercise_name: l.exercise_name,
+            set_number: l.set_number,
+            reps_completed: l.reps_completed,
+            weight_kg: l.weight_kg,
+          })),
+        };
+      });
+    } catch (err) {
+      console.error("Erro em getWorkoutSessions:", err);
+      return [];
+    }
+  },
+
+  // --- PROGRESSÃO ---
+  getExerciseProgression: (exerciseId?: number | null): ProgressionLog[] => {
+    try {
+      if (exerciseId && exerciseId > 0) {
+        return db.getAllSync<ProgressionLog>(`
+          SELECT 
+            el.id,
+            el.exercise_id,
+            el.exercise_name,
+            el.set_number,
+            el.reps_completed,
+            el.weight_kg,
+            ws.start_time,
+            ws.routine_name
+          FROM exercise_logs el
+          JOIN workout_sessions ws ON el.session_id = ws.id
+          WHERE el.exercise_id = ?
+          ORDER BY ws.start_time DESC, el.set_number ASC;
+        `, [exerciseId]);
+      } else {
+        return db.getAllSync<ProgressionLog>(`
+          SELECT 
+            el.id,
+            el.exercise_id,
+            el.exercise_name,
+            el.set_number,
+            el.reps_completed,
+            el.weight_kg,
+            ws.start_time,
+            ws.routine_name
+          FROM exercise_logs el
+          JOIN workout_sessions ws ON el.session_id = ws.id
+          ORDER BY ws.start_time DESC, el.set_number ASC;
+        `);
+      }
+    } catch (err) {
+      console.error("Erro em getExerciseProgression:", err);
+      return [];
+    }
+  },
+
+  // --- BUSCA HISTÓRICO DA ÚLTIMA SESSÃO DE UM EXERCÍCIO ---
+  getLastPerformanceForExercise: (exerciseId: number): ExerciseLog[] => {
+    try {
+      const lastSession = db.getFirstSync<{ session_id: number }>(`
+        SELECT session_id 
+        FROM exercise_logs 
+        WHERE exercise_id = ? 
+        ORDER BY id DESC LIMIT 1;
+      `, [exerciseId]);
+
+      if (!lastSession) return [];
+
+      return db.getAllSync<ExerciseLog>(`
+        SELECT set_number, reps_completed, weight_kg, exercise_id, exercise_name
+        FROM exercise_logs
+        WHERE session_id = ? AND exercise_id = ?
+        ORDER BY set_number ASC;
+      `, [lastSession.session_id, exerciseId]);
+    } catch (err) {
+      console.error("Erro em getLastPerformanceForExercise:", err);
+      return [];
+    }
+  },
+
+  getWeeklyStats: (targetWeekly: number = 4): WeeklyStats => {
+    try {
+      const now = new Date();
+      const dayOfWeek = now.getDay();
+      const diffToMonday = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
+
+      const monday = new Date(now);
+      monday.setDate(now.getDate() + diffToMonday);
+      monday.setHours(0, 0, 0, 0);
+
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      sunday.setHours(23, 59, 59, 999);
+
+      const sessions = db.getAllSync<WorkoutSessionRow>(`
+        SELECT * FROM workout_sessions 
+        WHERE start_time >= ? AND start_time <= ?;
+      `, [monday.toISOString(), sunday.toISOString()]);
+
+      const activeDays = [false, false, false, false, false, false, false];
+
+      sessions.forEach((s) => {
+        const date = new Date(s.start_time);
+        const d = date.getDay();
+        const idx = d === 0 ? 6 : d - 1;
+        activeDays[idx] = true;
+      });
+
+      return {
+        completedThisWeek: sessions.length,
+        targetWeekly,
+        activeDays,
+      };
+    } catch (err) {
+      console.error("Erro em getWeeklyStats:", err);
+      return { completedThisWeek: 0, targetWeekly, activeDays: [false, false, false, false, false, false, false] };
+    }
+  },
+
+  getLatestWorkoutSession: (): WorkoutSession | null => {
+    try {
+      const session = db.getFirstSync<WorkoutSessionRow>(
+        'SELECT * FROM workout_sessions ORDER BY id DESC LIMIT 1;'
+      );
+      if (!session) return null;
+
+      const logs = db.getAllSync<ExerciseLogRow>(
+        'SELECT * FROM exercise_logs WHERE session_id = ? ORDER BY id ASC;',
+        [session.id]
+      );
+
+      return {
+        id: session.id,
+        routine_id: session.routine_id,
+        routine_name: session.routine_name,
+        start_time: session.start_time,
+        end_time: session.end_time,
+        logs: logs.map((l: ExerciseLogRow): ExerciseLog => ({
+          id: l.id,
+          exercise_id: l.exercise_id,
+          exercise_name: l.exercise_name,
+          set_number: l.set_number,
+          reps_completed: l.reps_completed,
+          weight_kg: l.weight_kg,
+        })),
+      };
+    } catch (err) {
+      console.error("Erro em getLatestWorkoutSession:", err);
+      return null;
+    }
+  },
+
+  // --- ATUALIZAR EXERCÍCIO ---
+  updateExercise: (id: number, name: string, category: string): boolean => {
+    try {
+      db.runSync(
+        'UPDATE exercises SET name = ?, category = ? WHERE id = ?;',
+        [name.trim(), category.trim(), id]
+      );
+      return true;
+    } catch (err) {
+      console.error("Erro ao atualizar exercício:", err);
+      return false;
+    }
+  },
+
+  // --- EXCLUIR EXERCÍCIO COM VALIDAÇÃO ---
+  deleteExercise: (id: number): { success: boolean; message?: string } => {
+    try {
+      const inRoutine = db.getFirstSync<{ count: number }>(
+        'SELECT COUNT(*) as count FROM routine_exercises WHERE exercise_id = ?;',
+        [id]
+      );
+
+      if (inRoutine && inRoutine.count > 0) {
+        return { 
+          success: false, 
+          message: 'Este exercício está vinculado a uma rotina de treino ativa. Remova-o da rotina antes de excluir.' 
+        };
+      }
+
+      db.runSync('DELETE FROM exercises WHERE id = ?;', [id]);
+      return { success: true };
+    } catch (err) {
+      console.error("Erro ao deletar exercício:", err);
+      return { success: false, message: 'Erro de banco de dados ao excluir exercício.' };
+    }
+  },
+
+  // --- BACKUP & RESTAURAÇÃO DE DADOS ---
+  exportDatabaseJSON: (): BackupData => {
+    try {
+      db.execSync(`
+        CREATE TABLE IF NOT EXISTS exercises (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          category TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS workout_routines (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          description TEXT
+        );
+        CREATE TABLE IF NOT EXISTS routine_exercises (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          routine_id INTEGER NOT NULL,
+          exercise_id INTEGER NOT NULL,
+          target_sets INTEGER,
+          target_reps TEXT,
+          rest_time_seconds INTEGER,
+          order_index INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS workout_sessions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          routine_id INTEGER,
+          routine_name TEXT,
+          start_time TEXT NOT NULL,
+          end_time TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS exercise_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id INTEGER NOT NULL,
+          exercise_id INTEGER NOT NULL,
+          exercise_name TEXT NOT NULL,
+          set_number INTEGER NOT NULL,
+          reps_completed INTEGER NOT NULL,
+          weight_kg REAL NOT NULL
+        );
+      `);
+
+      const safeQuery = <T>(query: string): T[] => {
+        try {
+          return db.getAllSync<T>(query) || [];
+        } catch (e) {
+          console.warn(`Aviso ao ler tabela (${query}):`, e);
+          return [];
+        }
+      };
+
+      const exercises = safeQuery<Exercise>('SELECT * FROM exercises;');
+      const routines = safeQuery<any>('SELECT * FROM workout_routines;');
+      const routine_exercises = safeQuery<any>('SELECT * FROM routine_exercises;');
+      const workout_sessions = safeQuery<any>('SELECT * FROM workout_sessions;');
+      const exercise_logs = safeQuery<any>('SELECT * FROM exercise_logs;');
+
+      return {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        exercises,
+        routines,
+        routine_exercises,
+        workout_sessions,
+        exercise_logs,
+      };
+    } catch (err) {
+      console.error("Erro ao exportar banco:", err);
+      throw err;
+    }
+  },
+
+  importDatabaseJSON: (backup: BackupData): boolean => {
+    try {
+      if (!backup || !Array.isArray(backup.exercises)) {
+        throw new Error("Formato de backup inválido.");
+      }
+
+      db.execSync(`
+        CREATE TABLE IF NOT EXISTS exercises (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, category TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS workout_routines (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT);
+        CREATE TABLE IF NOT EXISTS routine_exercises (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id INTEGER NOT NULL, exercise_id INTEGER NOT NULL, target_sets INTEGER, target_reps TEXT, rest_time_seconds INTEGER, order_index INTEGER);
+        CREATE TABLE IF NOT EXISTS workout_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id INTEGER, routine_name TEXT, start_time TEXT NOT NULL, end_time TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS exercise_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL, exercise_id INTEGER NOT NULL, exercise_name TEXT NOT NULL, set_number INTEGER NOT NULL, reps_completed INTEGER NOT NULL, weight_kg REAL NOT NULL);
+      `);
+
+      db.execSync(`
+        DELETE FROM exercise_logs;
+        DELETE FROM workout_sessions;
+        DELETE FROM routine_exercises;
+        DELETE FROM workout_routines;
+        DELETE FROM exercises;
+      `);
+
+      backup.exercises.forEach((ex) => {
+        db.runSync(
+          'INSERT INTO exercises (id, name, category) VALUES (?, ?, ?);',
+          [ex.id, ex.name, ex.category]
+        );
+      });
+
+      if (Array.isArray(backup.routines)) {
+        backup.routines.forEach((r) => {
+          db.runSync(
+            'INSERT INTO workout_routines (id, name, description) VALUES (?, ?, ?);',
+            [r.id, r.name, r.description || '']
+          );
+        });
+      }
+
+      if (Array.isArray(backup.routine_exercises)) {
+        backup.routine_exercises.forEach((re) => {
+          db.runSync(
+            'INSERT INTO routine_exercises (id, routine_id, exercise_id, target_sets, target_reps, rest_time_seconds, order_index) VALUES (?, ?, ?, ?, ?, ?, ?);',
+            [re.id, re.routine_id, re.exercise_id, re.target_sets, re.target_reps, re.rest_time_seconds, re.order_index || 1]
+          );
+        });
+      }
+
+      if (Array.isArray(backup.workout_sessions)) {
+        backup.workout_sessions.forEach((ws) => {
+          db.runSync(
+            'INSERT INTO workout_sessions (id, routine_id, routine_name, start_time, end_time) VALUES (?, ?, ?, ?, ?);',
+            [ws.id, ws.routine_id, ws.routine_name, ws.start_time, ws.end_time]
+          );
+        });
+      }
+
+      if (Array.isArray(backup.exercise_logs)) {
+        backup.exercise_logs.forEach((el) => {
+          db.runSync(
+            'INSERT INTO exercise_logs (id, session_id, exercise_id, exercise_name, set_number, reps_completed, weight_kg) VALUES (?, ?, ?, ?, ?, ?, ?);',
+            [el.id, el.session_id, el.exercise_id, el.exercise_name, el.set_number, el.reps_completed, el.weight_kg]
+          );
+        });
+      }
+
+      return true;
+    } catch (err) {
+      console.error("Erro ao importar banco:", err);
+      return false;
+    }
+  },
+
+  resetDatabaseData: (): boolean => {
+    try {
+      db.execSync(`
+        DELETE FROM exercise_logs;
+        DELETE FROM workout_sessions;
+        DELETE FROM routine_exercises;
+        DELETE FROM workout_routines;
+        DELETE FROM exercises;
+      `);
+      return true;
+    } catch (err) {
+      console.error("Erro ao resetar banco:", err);
+      return false;
+    }
+  },
+
+  // --- REORDENAR EXERCÍCIOS DA ROTINA ---
+  moveRoutineExercise: (routineId: number, routineExerciseId: number, direction: 'up' | 'down'): boolean => {
+    try {
+      // Busca todos os exercícios da rotina ordenados pelo order_index
+      const exercises = db.getAllSync<{ id: number; order_index: number }>(`
+        SELECT id, order_index FROM routine_exercises 
+        WHERE routine_id = ? 
+        ORDER BY order_index ASC, id ASC;
+      `, [routineId]);
+
+      const currentIndex = exercises.findIndex(e => e.id === routineExerciseId);
+      if (currentIndex === -1) return false;
+
+      const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+
+      // Impede movimentação fora dos limites da lista
+      if (targetIndex < 0 || targetIndex >= exercises.length) return false;
+
+      const currentItem = exercises[currentIndex];
+      const targetItem = exercises[targetIndex];
+
+      const currentOrder = currentItem.order_index ?? (currentIndex + 1);
+      const targetOrder = targetItem.order_index ?? (targetIndex + 1);
+
+      if (currentOrder === targetOrder) {
+        db.runSync('UPDATE routine_exercises SET order_index = ? WHERE id = ?;', [targetIndex + 1, currentItem.id]);
+        db.runSync('UPDATE routine_exercises SET order_index = ? WHERE id = ?;', [currentIndex + 1, targetItem.id]);
+      } else {
+        db.runSync('UPDATE routine_exercises SET order_index = ? WHERE id = ?;', [targetOrder, currentItem.id]);
+        db.runSync('UPDATE routine_exercises SET order_index = ? WHERE id = ?;', [currentOrder, targetItem.id]);
+      }
+
+      return true;
+    } catch (err) {
+      console.error("Erro ao reordenar exercício:", err);
+      return false;
+    }
+  },
+
+  // --- OBTER RECORDE PESSOAL (PR - CARGA MÁXIMA) DE UM EXERCÍCIO ---
+  getExercisePR: (exerciseId: number): number => {
+    try {
+      const result = db.getFirstSync<{ max_weight: number }>(`
+        SELECT MAX(weight_kg) as max_weight 
+        FROM exercise_logs 
+        WHERE exercise_id = ? AND weight_kg > 0;
+      `, [exerciseId]);
+
+      return result?.max_weight || 0;
+    } catch (err) {
+      console.error("Erro ao buscar PR do exercício:", err);
+      return 0;
+    }
+  },
+};
