@@ -1,0 +1,568 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Vibration,
+  Modal,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { localDbService, Routine, RoutineExercise, ExerciseLog } from '../../src/services/localDbService';
+
+const ALERT_SOUND_URL = 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg';
+
+export default function WorkoutSessionScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+
+  const routineId = parseInt(Array.isArray(id) ? id[0] : id || '0', 10);
+
+  const [routine, setRoutine] = useState<Routine | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [startTime] = useState<string>(new Date().toISOString());
+
+  // RECORDES PESSOAIS (PRs): { [exercise_id]: carga_maxima }
+  const [exercisePRs, setExercisePRs] = useState<{ [key: number]: number }>({});
+
+  // --- CRONÔMETRO GERAL DO TREINO ---
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // --- TIMER DE DESCANSO ---
+  const [restTimeLeft, setRestTimeLeft] = useState<number | null>(null);
+  const restIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // --- MODAL DE EDIÇÃO DO EXERCÍCIO ---
+  const [editingExercise, setEditingExercise] = useState<RoutineExercise | null>(null);
+  const [editSets, setEditSets] = useState('3');
+  const [editReps, setEditReps] = useState('10');
+  const [editRest, setEditRest] = useState('60');
+
+  // Estrutura dos logs do treino
+  const [sessionLogs, setSessionLogs] = useState<{ [key: number]: any[] }>({});
+
+  // Cronômetro Geral
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formatElapsed = (seconds: number) => {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+
+    if (hrs > 0) {
+      return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const playBeepSound = async () => {
+    try {
+      await setAudioModeAsync({ playsInSilentMode: true });
+      const player = createAudioPlayer({ uri: ALERT_SOUND_URL });
+      player.play();
+    } catch (error) {
+      console.warn("Erro ao reproduzir bip:", error);
+    }
+  };
+
+  // Timer de Descanso com Alerta
+  useEffect(() => {
+    if (restTimeLeft === null) {
+      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
+      return;
+    }
+
+    if (restTimeLeft <= 0) {
+      playBeepSound();
+      Vibration.vibrate([0, 400, 200, 400]);
+
+      setRestTimeLeft(null);
+      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
+      return;
+    }
+
+    if (restTimeLeft <= 5) {
+      playBeepSound();
+      Vibration.vibrate(120);
+    }
+
+    restIntervalRef.current = setInterval(() => {
+      setRestTimeLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => {
+      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
+    };
+  }, [restTimeLeft]);
+
+  const startRestTimer = (seconds: number) => {
+    const timeToSet = seconds > 0 ? seconds : 60;
+    setRestTimeLeft(timeToSet);
+  };
+
+  const addRestTime = (secondsToAdd: number) => {
+    setRestTimeLeft((prev) => (prev !== null ? prev + secondsToAdd : secondsToAdd));
+  };
+
+  const cancelRestTimer = () => {
+    setRestTimeLeft(null);
+  };
+
+  // Carregar Dados da Rotina + Recordes Pessoais (PRs)
+  const loadRoutineData = useCallback(() => {
+    if (!routineId) return;
+    try {
+      const data = localDbService.getRoutineById(routineId);
+      if (data) {
+        setRoutine(data);
+
+        // Busca o PR de cada exercício da rotina
+        const prMap: { [key: number]: number } = {};
+        data.exercises.forEach((ex) => {
+          prMap[ex.exercise_id] = localDbService.getExercisePR(ex.exercise_id);
+        });
+        setExercisePRs(prMap);
+
+        setSessionLogs((prevLogs) => {
+          const updatedLogs: { [key: number]: any[] } = { ...prevLogs };
+
+          data.exercises.forEach((ex) => {
+            const setsCount = ex.target_sets || 3;
+            const existingSets = updatedLogs[ex.exercise_id] || [];
+
+            if (existingSets.length > 0) {
+              if (existingSets.length < setsCount) {
+                const diff = setsCount - existingSets.length;
+                const extraSets = Array.from({ length: diff }, (_, i) => ({
+                  set_number: existingSets.length + i + 1,
+                  reps_completed: ex.target_reps || '10',
+                  weight_kg: '0',
+                  completed: false,
+                }));
+                updatedLogs[ex.exercise_id] = [...existingSets, ...extraSets];
+              } else if (existingSets.length > setsCount) {
+                updatedLogs[ex.exercise_id] = existingSets.slice(0, setsCount);
+              }
+            } else {
+              updatedLogs[ex.exercise_id] = Array.from({ length: setsCount }, (_, index) => ({
+                set_number: index + 1,
+                reps_completed: ex.target_reps || '10',
+                weight_kg: '0',
+                completed: false,
+              }));
+            }
+          });
+
+          return updatedLogs;
+        });
+      }
+    } catch (error) {
+      console.error("Erro ao carregar dados do treino:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [routineId]);
+
+  useEffect(() => {
+    loadRoutineData();
+  }, [loadRoutineData]);
+
+  const handleMoveExercise = (routineExerciseId: number, direction: 'up' | 'down') => {
+    const success = localDbService.moveRoutineExercise(routineId, routineExerciseId, direction);
+    if (success) {
+      loadRoutineData();
+    }
+  };
+
+  const handleRemoveExercise = (routineExerciseId: number, exerciseName: string) => {
+    Alert.alert(
+      "Remover Exercício",
+      `Deseja remover "${exerciseName}" deste treino?`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Remover",
+          style: "destructive",
+          onPress: () => {
+            localDbService.deleteRoutineExercise(routineExerciseId);
+            loadRoutineData();
+          }
+        }
+      ]
+    );
+  };
+
+  const openEditModal = (ex: RoutineExercise) => {
+    setEditingExercise(ex);
+    setEditSets(String(ex.target_sets));
+    setEditReps(String(ex.target_reps));
+    setEditRest(String(ex.rest_time_seconds));
+  };
+
+  const handleSaveExerciseEdit = () => {
+    if (!editingExercise) return;
+
+    try {
+      const sets = parseInt(editSets, 10) || 3;
+      const reps = editReps || '10';
+      const rest = parseInt(editRest, 10) || 60;
+
+      localDbService.updateRoutineExerciseTarget(editingExercise.id, sets, reps, rest);
+      setEditingExercise(null);
+      loadRoutineData();
+    } catch (error) {
+      console.error("Erro ao atualizar metas:", error);
+      Alert.alert("Erro", "Não foi possível salvar as alterações.");
+    }
+  };
+
+  const updateSetLog = (exerciseId: number, setIndex: number, field: string, value: string) => {
+    setSessionLogs((prev) => {
+      const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
+      current[setIndex] = { ...current[setIndex], [field]: value };
+      return { ...prev, [exerciseId]: current };
+    });
+  };
+
+  const toggleSetCompleted = (exerciseId: number, setIndex: number, defaultRestSeconds: number) => {
+    setSessionLogs((prev) => {
+      const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
+      const isNowCompleted = !current[setIndex].completed;
+      current[setIndex] = { ...current[setIndex], completed: isNowCompleted };
+
+      if (isNowCompleted) {
+        startRestTimer(defaultRestSeconds);
+      }
+
+      return { ...prev, [exerciseId]: current };
+    });
+  };
+
+  const handleFinishWorkout = () => {
+    if (!routine) return;
+
+    const flattenedLogs: ExerciseLog[] = [];
+
+    routine.exercises.forEach((ex) => {
+      const logsForEx = sessionLogs[ex.exercise_id] || [];
+      logsForEx.forEach((log) => {
+        if (log.completed) {
+          flattenedLogs.push({
+            exercise_id: ex.exercise_id,
+            exercise_name: ex.exercise_details.name,
+            set_number: log.set_number,
+            reps_completed: parseInt(log.reps_completed, 10) || 0,
+            weight_kg: parseFloat(log.weight_kg) || 0,
+          });
+        }
+      });
+    });
+
+    if (flattenedLogs.length === 0) {
+      Alert.alert("Sessão Vazia", "Marque pelo menos uma série como concluída antes de finalizar.");
+      return;
+    }
+
+    try {
+      const endTime = new Date().toISOString();
+      localDbService.saveWorkoutSession(routine.id, routine.name, startTime, endTime, flattenedLogs);
+      Alert.alert("Treino Concluído! 🎉", "Sua sessão foi registrada no histórico.", [
+        { text: "OK", onPress: () => router.replace('/') }
+      ]);
+    } catch (error) {
+      console.error("Erro ao salvar sessão:", error);
+      Alert.alert("Erro", "Não foi possível registrar o treino.");
+    }
+  };
+
+  if (loading || !routine) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#00ff00" />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {/* Cabeçalho */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()}>
+          <Ionicons name="close" size={28} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle} numberOfLines={1}>{routine.name}</Text>
+          <View style={styles.timerBadge}>
+            <Ionicons name="time-outline" size={13} color="#00ff00" />
+            <Text style={styles.timerBadgeText}>{formatElapsed(elapsedSeconds)}</Text>
+          </View>
+        </View>
+
+        <TouchableOpacity onPress={handleFinishWorkout} style={styles.finishHeaderBtn}>
+          <Text style={styles.finishHeaderBtnText}>Concluir</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.content, restTimeLeft !== null && { paddingBottom: 110 }]}>
+        {routine.exercises.map((ex, exIndex) => {
+          const isFirst = exIndex === 0;
+          const isLast = exIndex === routine.exercises.length - 1;
+          const logs = sessionLogs[ex.exercise_id] || [];
+          const prWeight = exercisePRs[ex.exercise_id] || 0;
+
+          return (
+            <View key={ex.id} style={styles.exerciseCard}>
+              {/* Topo do Card */}
+              <View style={styles.exerciseHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.exerciseName}>{ex.exercise_details.name}</Text>
+
+                  {/* Categoria + Badge do Recorde Pessoal (PR) */}
+                  <View style={styles.metaRow}>
+                    <Text style={styles.exerciseCategory}>
+                      {ex.exercise_details.category} • Descanso: {ex.rest_time_seconds}s
+                    </Text>
+
+                    <View style={styles.prBadge}>
+                      <Ionicons name="trophy" size={11} color="#FFD700" />
+                      <Text style={styles.prBadgeText}>
+                        PR: {prWeight > 0 ? `${prWeight} kg` : 'Sem registro'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Ações do Exercício */}
+                <View style={styles.actionControls}>
+                  <View style={styles.reorderControls}>
+                    <TouchableOpacity
+                      disabled={isFirst}
+                      onPress={() => handleMoveExercise(ex.id, 'up')}
+                      style={[styles.actionBtn, isFirst && styles.actionBtnDisabled]}
+                    >
+                      <Ionicons name="chevron-up" size={15} color={isFirst ? "#334155" : "#00ff00"} />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      disabled={isLast}
+                      onPress={() => handleMoveExercise(ex.id, 'down')}
+                      style={[styles.actionBtn, isLast && styles.actionBtnDisabled]}
+                    >
+                      <Ionicons name="chevron-down" size={15} color={isLast ? "#334155" : "#00ff00"} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => openEditModal(ex)}>
+                    <Ionicons name="create-outline" size={15} color="#00ff00" />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => handleRemoveExercise(ex.id, ex.exercise_details.name)}>
+                    <Ionicons name="close-circle-outline" size={15} color="#EF4444" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Tabela de Séries */}
+              <View style={styles.setsTableHeader}>
+                <Text style={[styles.colLabel, { width: 45 }]}>SÉRIE</Text>
+                <Text style={[styles.colLabel, { flex: 1 }]}>CARGA (KG)</Text>
+                <Text style={[styles.colLabel, { flex: 1 }]}>REPS</Text>
+                <Text style={[styles.colLabel, { width: 50, textAlign: 'center' }]}>STATUS</Text>
+              </View>
+
+              {logs.map((set, setIndex) => (
+                <View key={setIndex} style={[styles.setRow, set.completed && styles.setRowCompleted]}>
+                  <Text style={styles.setNumberText}>{set.set_number}</Text>
+
+                  <TextInput
+                    style={styles.setInput}
+                    keyboardType="numeric"
+                    value={String(set.weight_kg)}
+                    onChangeText={(val) => updateSetLog(ex.exercise_id, setIndex, 'weight_kg', val)}
+                  />
+
+                  <TextInput
+                    style={styles.setInput}
+                    keyboardType="numeric"
+                    value={String(set.reps_completed)}
+                    onChangeText={(val) => updateSetLog(ex.exercise_id, setIndex, 'reps_completed', val)}
+                  />
+
+                  <TouchableOpacity
+                    style={[styles.checkBtn, set.completed && styles.checkBtnActive]}
+                    onPress={() => toggleSetCompleted(ex.exercise_id, setIndex, ex.rest_time_seconds || 60)}
+                  >
+                    <Ionicons name="checkmark" size={16} color={set.completed ? "#000000" : "#64748B"} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      {/* CARD FLUTUANTE DO TIMER DE DESCANSO */}
+      {restTimeLeft !== null && (
+        <View style={styles.restTimerBar}>
+          <View style={styles.restTimerInfo}>
+            <Ionicons name="hourglass-outline" size={22} color="#00ff00" />
+            <View>
+              <Text style={styles.restTimerTitle}>DESCANSO EM ANDAMENTO</Text>
+              <Text style={styles.restTimerValue}>
+                {Math.floor(restTimeLeft / 60).toString().padStart(2, '0')}:
+                {(restTimeLeft % 60).toString().padStart(2, '0')}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.restTimerActions}>
+            <TouchableOpacity style={styles.restTimerAddBtn} onPress={() => addRestTime(10)}>
+              <Text style={styles.restTimerAddBtnText}>+10s</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.restTimerSkipBtn} onPress={cancelRestTimer}>
+              <Text style={styles.restTimerSkipBtnText}>Pular</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* MODAL DE EDIÇÃO DE METAS */}
+      <Modal visible={editingExercise !== null} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Editar Exercício</Text>
+            <Text style={styles.modalSubTitle}>{editingExercise?.exercise_details?.name}</Text>
+
+            <View style={styles.modalField}>
+              <Text style={styles.fieldLabel}>SÉRIES</Text>
+              <TextInput
+                style={styles.modalInput}
+                keyboardType="numeric"
+                value={editSets}
+                onChangeText={setEditSets}
+              />
+            </View>
+
+            <View style={styles.modalField}>
+              <Text style={styles.fieldLabel}>REPETIÇÕES</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={editReps}
+                onChangeText={setEditReps}
+              />
+            </View>
+
+            <View style={styles.modalField}>
+              <Text style={styles.fieldLabel}>DESCANSO (SEGUNDOS)</Text>
+              <TextInput
+                style={styles.modalInput}
+                keyboardType="numeric"
+                value={editRest}
+                onChangeText={setEditRest}
+              />
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setEditingExercise(null)}>
+                <Text style={styles.modalCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveExerciseEdit}>
+                <Text style={styles.modalSaveText}>Salvar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0B0E14' },
+  loadingContainer: { flex: 1, backgroundColor: '#0B0E14', justifyContent: 'center', alignItems: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 56, paddingBottom: 16, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
+  headerCenter: { flex: 1, alignItems: 'center', marginHorizontal: 8 },
+  headerTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', textAlign: 'center' },
+  timerBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#1E293B', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginTop: 2 },
+  timerBadgeText: { color: '#00ff00', fontSize: 12, fontWeight: 'bold' },
+  finishHeaderBtn: { backgroundColor: '#00ff00', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 8 },
+  finishHeaderBtnText: { color: '#000000', fontWeight: 'bold', fontSize: 13 },
+
+  content: { padding: 16, paddingBottom: 40 },
+
+  exerciseCard: { backgroundColor: '#121824', borderRadius: 14, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: '#1E293B' },
+  exerciseHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  exerciseName: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 },
+  exerciseCategory: { fontSize: 12, color: '#64748B' },
+
+  // Badge de Recorde Pessoal (PR)
+  prBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#1E293B', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#334155' },
+  prBadgeText: { color: '#FFD700', fontSize: 10, fontWeight: 'bold' },
+
+  actionControls: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reorderControls: { flexDirection: 'row', gap: 4 },
+  actionBtn: { backgroundColor: '#1E293B', padding: 7, borderRadius: 6, borderWidth: 1, borderColor: '#334155', justifyContent: 'center', alignItems: 'center' },
+  actionBtnDisabled: { opacity: 0.3 },
+
+  setsTableHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, paddingHorizontal: 4 },
+  colLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', textAlign: 'center' },
+
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, backgroundColor: '#0B0E14', padding: 6, borderRadius: 8, borderWidth: 1, borderColor: '#1E293B' },
+  setRowCompleted: { borderColor: '#00ff00', backgroundColor: '#0A290A' },
+  setNumberText: { width: 35, color: '#FFFFFF', fontWeight: 'bold', textAlign: 'center', fontSize: 13 },
+  setInput: { flex: 1, backgroundColor: '#1E293B', color: '#FFFFFF', borderRadius: 6, padding: 6, textAlign: 'center', fontSize: 14, borderWidth: 1, borderColor: '#334155' },
+  checkBtn: { width: 36, height: 36, borderRadius: 8, backgroundColor: '#1E293B', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#334155' },
+  checkBtnActive: { backgroundColor: '#00ff00', borderColor: '#00ff00' },
+
+  restTimerBar: {
+    position: 'absolute',
+    bottom: 20,
+    left: 16,
+    right: 16,
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    padding: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#00ff00',
+    elevation: 8,
+  },
+  restTimerInfo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  restTimerTitle: { color: '#64748B', fontSize: 10, fontWeight: 'bold', letterSpacing: 0.5 },
+  restTimerValue: { color: '#00ff00', fontSize: 18, fontWeight: 'bold' },
+  restTimerActions: { flexDirection: 'row', gap: 8 },
+  restTimerAddBtn: { backgroundColor: '#1E293B', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#334155' },
+  restTimerAddBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
+  restTimerSkipBtn: { backgroundColor: '#334155', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
+  restTimerSkipBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalContent: { width: '100%', backgroundColor: '#121824', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1E293B' },
+  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
+  modalSubTitle: { color: '#00ff00', fontSize: 13, fontWeight: '600', marginBottom: 16 },
+  modalField: { marginBottom: 12 },
+  fieldLabel: { color: '#64748B', fontSize: 11, fontWeight: 'bold', marginBottom: 4 },
+  modalInput: { backgroundColor: '#0B0E14', color: '#FFFFFF', padding: 10, borderRadius: 8, fontSize: 15, borderWidth: 1, borderColor: '#334155' },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 12 },
+  modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  modalCancelText: { color: '#94A3B8', fontWeight: 'bold' },
+  modalSaveBtn: { backgroundColor: '#00ff00', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8 },
+  modalSaveText: { color: '#000000', fontWeight: 'bold' },
+});
