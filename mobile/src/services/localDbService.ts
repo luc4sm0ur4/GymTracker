@@ -106,6 +106,15 @@ export interface BackupData {
   exercise_logs: any[];
 }
 
+export interface ExerciseProgressPoint {
+  session_id: number;
+  date: string;
+  max_weight: number;
+  best_reps: number;
+  estimated_1rm: number;
+  total_volume: number;
+}
+
 export const localDbService = {
   // --- EXERCÍCIOS ---
   getExercises: (): Exercise[] => {
@@ -720,6 +729,93 @@ export const localDbService = {
     } catch (err) {
       console.error("Erro ao buscar PR do exercício:", err);
       return 0;
+    }
+  },
+
+  // --- LISTAR EXERCÍCIOS COM HISTÓRICO REGISTRADO (E TODOS OS CADASTRADOS) ---
+  getExercisesForProgress: (): { id: number; name: string; category: string; has_logs: boolean }[] => {
+    try {
+      return db.getAllSync<{ id: number; name: string; category: string; has_logs: number }>(`
+        SELECT 
+          e.id,
+          e.name,
+          e.category,
+          CASE WHEN COUNT(el.id) > 0 THEN 1 ELSE 0 END as has_logs
+        FROM exercises e
+        LEFT JOIN exercise_logs el ON e.id = el.exercise_id AND el.weight_kg > 0
+        GROUP BY e.id
+        ORDER BY has_logs DESC, e.name ASC;
+      `).map((row) => ({
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        has_logs: row.has_logs === 1,
+      }));
+    } catch (err) {
+      console.error("Erro ao listar exercícios para progresso:", err);
+      return [];
+    }
+  },
+
+  // --- OBTER HISTÓRICO DE EVOLUÇÃO (CARGA MÁXIMA, 1RM E VOLUME) ---
+  getExerciseProgressHistory: (exerciseId: number): ExerciseProgressPoint[] => {
+    try {
+      const rows = db.getAllSync<{
+        session_id: number;
+        date: string;
+        weight_kg: number;
+        reps_completed: number;
+      }>(`
+        SELECT 
+          el.session_id,
+          ws.start_time as date,
+          el.weight_kg,
+          el.reps_completed
+        FROM exercise_logs el
+        INNER JOIN workout_sessions ws ON el.session_id = ws.id
+        WHERE el.exercise_id = ? AND el.weight_kg > 0
+        ORDER BY ws.start_time ASC, el.id ASC;
+      `, [exerciseId]);
+
+      const sessionMap = new Map<number, ExerciseProgressPoint>();
+
+      rows.forEach((row) => {
+        const reps = row.reps_completed || 1;
+        const raw1RM = reps === 1 ? row.weight_kg : row.weight_kg * (1 + reps / 30);
+        const rounded1RM = Math.round(raw1RM * 10) / 10;
+        const setVolume = row.weight_kg * reps;
+
+        const existing = sessionMap.get(row.session_id);
+
+        if (!existing) {
+          sessionMap.set(row.session_id, {
+            session_id: row.session_id,
+            date: row.date,
+            max_weight: row.weight_kg,
+            best_reps: reps,
+            estimated_1rm: rounded1RM,
+            total_volume: setVolume,
+          });
+        } else {
+          if (row.weight_kg > existing.max_weight) {
+            existing.max_weight = row.weight_kg;
+            existing.best_reps = reps;
+          } else if (row.weight_kg === existing.max_weight && reps > existing.best_reps) {
+            existing.best_reps = reps;
+          }
+
+          if (rounded1RM > existing.estimated_1rm) {
+            existing.estimated_1rm = rounded1RM;
+          }
+
+          existing.total_volume += setVolume;
+        }
+      });
+
+      return Array.from(sessionMap.values());
+    } catch (err) {
+      console.error("Erro ao calcular histórico de progresso:", err);
+      return [];
     }
   },
 };
