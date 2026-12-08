@@ -1,29 +1,61 @@
-import { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, RefreshControl, TextInput, Modal, Alert } from 'react-native';
+import { useState, useCallback, useMemo, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
+  RefreshControl,
+  TextInput,
+  Modal,
+  Alert,
+  ScrollView,
+  BackHandler,
+} from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService, Exercise } from '../../src/services/localDbService';
+import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from '../../src/data/defaultExercises';
+import { MuscleGroupIcon } from '../../src/components/MuscleGroupIcon';
+import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
+import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 
-const CATEGORIES = ['Peito', 'Costas', 'Pernas', 'Ombros', 'Braços', 'Abdômen', 'Cardio', 'Geral'];
+interface MuscleGroupSummary {
+  category: string;
+  count: number;
+}
+
+const normalizeText = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
 export default function ExercisesTabScreen() {
   const router = useRouter();
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedEquipment, setSelectedEquipment] = useState<string>('Todos');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Estados do Modal de Edição
+  const [detailExercise, setDetailExercise] = useState<Exercise | null>(null);
+
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [editName, setEditName] = useState('');
   const [editCategory, setEditCategory] = useState('');
+  const [editEquipment, setEditEquipment] = useState('Livre');
 
   const fetchExercises = useCallback(() => {
     try {
       const data = localDbService.getExercises();
       setExercises(data);
     } catch (err) {
-      console.error("Erro ao carregar exercícios:", err);
+      console.error('Erro ao carregar exercícios:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -36,126 +68,363 @@ export default function ExercisesTabScreen() {
     }, [fetchExercises])
   );
 
-  // Filtro de pesquisa em tempo real
-  const filteredExercises = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return exercises;
-    return exercises.filter(
-      (ex) => ex.name.toLowerCase().includes(query) || ex.category.toLowerCase().includes(query)
-    );
-  }, [exercises, searchQuery]);
+  useEffect(() => {
+    const onBackPress = () => {
+      if (selectedGroup) {
+        setSelectedGroup(null);
+        setSelectedEquipment('Todos');
+        setSearchQuery('');
+        return true;
+      }
+      if (searchOpen) {
+        setSearchOpen(false);
+        setSearchQuery('');
+        return true;
+      }
+      return false;
+    };
 
-  // Abre Modal de Edição
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [selectedGroup, searchOpen]);
+
+  const muscleGroups: MuscleGroupSummary[] = useMemo(() => {
+    const counts = new Map<string, number>();
+    exercises.forEach((ex) => {
+      const cat = ex.category || 'Geral';
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    });
+
+    const orderedCategories: string[] = [...EXERCISE_CATEGORIES];
+    counts.forEach((_, key) => {
+      if (!orderedCategories.includes(key)) {
+        orderedCategories.push(key);
+      }
+    });
+
+    return orderedCategories
+      .map((cat) => ({
+        category: cat,
+        count: counts.get(cat) || 0,
+      }))
+      .filter((item) => item.count > 0);
+  }, [exercises]);
+
+  const isSearchingGlobally = searchQuery.trim().length > 0 && !selectedGroup;
+
+  const filteredExercises = useMemo(() => {
+    const query = normalizeText(searchQuery);
+
+    return exercises.filter((ex) => {
+      if (selectedGroup && ex.category !== selectedGroup) return false;
+
+      const exEquipment = ex.equipment || 'Livre';
+      if (selectedEquipment !== 'Todos' && exEquipment !== selectedEquipment) {
+        return false;
+      }
+
+      if (!query) return true;
+
+      const haystack = normalizeText(
+        `${ex.name} ${ex.category} ${exEquipment} ${ex.target_muscle || ''}`
+      );
+      return haystack.includes(query);
+    });
+  }, [exercises, selectedGroup, selectedEquipment, searchQuery]);
+
+  const handleSelectGroup = (category: string) => {
+    setSelectedGroup(category);
+    setSelectedEquipment('Todos');
+    setSearchQuery('');
+  };
+
+  const handleBackToGroups = () => {
+    setSelectedGroup(null);
+    setSelectedEquipment('Todos');
+    setSearchQuery('');
+    setSearchOpen(false);
+  };
+
+  const toggleSearchBar = () => {
+    if (searchOpen) {
+      setSearchOpen(false);
+      setSearchQuery('');
+    } else {
+      setSearchOpen(true);
+    }
+  };
+
   const handleOpenEdit = (item: Exercise) => {
     setEditingExercise(item);
     setEditName(item.name);
     setEditCategory(item.category);
+    setEditEquipment(item.equipment || 'Livre');
   };
 
-  // Salva alterações do Exercício
   const handleSaveEdit = () => {
     if (!editingExercise) return;
     if (!editName.trim()) {
-      Alert.alert("Atenção", "O nome do exercício não pode ficar em branco.");
+      Alert.alert('Atenção', 'O nome do exercício não pode ficar em branco.');
       return;
     }
 
-    const success = localDbService.updateExercise(editingExercise.id, editName, editCategory);
+    const success = localDbService.updateExercise(
+      editingExercise.id,
+      editName,
+      editCategory,
+      editEquipment
+    );
     if (success) {
       setEditingExercise(null);
       fetchExercises();
     } else {
-      Alert.alert("Erro", "Não foi possível atualizar o exercício.");
+      Alert.alert('Erro', 'Não foi possível atualizar o exercício.');
     }
   };
 
-  // Confirmação de Exclusão
   const handleDelete = (item: Exercise) => {
     Alert.alert(
-      "Excluir Exercício",
+      'Excluir Exercício',
       `Tem certeza que deseja apagar "${item.name}"?`,
       [
-        { text: "Cancelar", style: "cancel" },
+        { text: 'Cancelar', style: 'cancel' },
         {
-          text: "Excluir",
-          style: "destructive",
+          text: 'Excluir',
+          style: 'destructive',
           onPress: () => {
             const result = localDbService.deleteExercise(item.id);
             if (result.success) {
               fetchExercises();
             } else {
-              Alert.alert("Atenção", result.message || "Erro ao excluir.");
+              Alert.alert('Atenção', result.message || 'Erro ao excluir.');
             }
-          }
-        }
+          },
+        },
       ]
     );
   };
 
-  const renderItem = ({ item }: { item: Exercise }) => (
-    <View style={styles.card}>
-      <View style={styles.cardInfo}>
+  const renderMuscleGroupItem = ({ item }: { item: MuscleGroupSummary }) => (
+    <TouchableOpacity
+      style={styles.groupRow}
+      activeOpacity={0.7}
+      onPress={() => handleSelectGroup(item.category)}
+    >
+      <MuscleGroupIcon category={item.category} size={48} />
+
+      <View style={styles.groupInfo}>
+        <Text style={styles.groupTitle}>{item.category}</Text>
+        <Text style={styles.groupCount}>
+          {item.count} {item.count === 1 ? 'exercício' : 'exercícios'}
+        </Text>
+      </View>
+
+      <Ionicons name="chevron-forward" size={18} color="#475569" />
+    </TouchableOpacity>
+  );
+
+  const renderExerciseItem = ({ item }: { item: Exercise }) => (
+    <TouchableOpacity
+      style={styles.card}
+      activeOpacity={0.75}
+      onPress={() => setDetailExercise(item)}
+    >
+      <ExerciseMediaPreview
+        exerciseId={item.id}
+        exerciseName={item.name}
+        category={item.category}
+        gifUrl={item.gif_url}
+        variant="thumbnail"
+      />
+
+      <View style={[styles.cardInfo, { marginLeft: 12 }]}>
         <Text style={styles.exerciseName}>{item.name}</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{item.category}</Text>
+
+        <View style={styles.badgesRow}>
+          {!selectedGroup && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{item.category}</Text>
+            </View>
+          )}
+
+          {!!item.equipment && (
+            <View style={styles.equipBadge}>
+              <Text style={styles.equipBadgeText}>{item.equipment}</Text>
+            </View>
+          )}
         </View>
+
+        {!!item.target_muscle && (
+          <Text style={styles.targetMuscleText} numberOfLines={1}>
+            Alvo: {item.target_muscle}
+          </Text>
+        )}
       </View>
 
       <View style={styles.cardActions}>
         <TouchableOpacity style={styles.actionBtn} onPress={() => handleOpenEdit(item)}>
-          <Ionicons name="pencil-outline" size={18} color="#38BDF8" />
+          <Ionicons name="pencil-outline" size={17} color="#38BDF8" />
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionBtn} onPress={() => handleDelete(item)}>
-          <Ionicons name="trash-outline" size={18} color="#FF3B30" />
+          <Ionicons name="trash-outline" size={17} color="#FF3B30" />
         </TouchableOpacity>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
     <View style={styles.container}>
-      {/* Cabeçalho */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Catálogo de Exercícios</Text>
-      </View>
-
-      {/* Barra de Pesquisa */}
-      <View style={styles.searchSection}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search" size={18} color="#64748B" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar por nome ou categoria..."
-            placeholderTextColor="#64748B"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color="#64748B" />
+        {selectedGroup ? (
+          <View style={styles.headerLeft}>
+            <TouchableOpacity onPress={handleBackToGroups} style={styles.backBtn}>
+              <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
             </TouchableOpacity>
-          )}
+            <View>
+              <Text style={styles.headerTitle}>{selectedGroup}</Text>
+              <Text style={styles.headerSubtitle}>
+                {filteredExercises.length}{' '}
+                {filteredExercises.length === 1 ? 'exercício' : 'exercícios'}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.headerLeft}>
+            <Ionicons name="barbell" size={22} color="#FFFFFF" />
+            <View>
+              <Text style={styles.headerTitle}>Exercícios</Text>
+              <Text style={styles.headerSubtitle}>{exercises.length} no catálogo</Text>
+            </View>
+          </View>
+        )}
+
+        <View style={styles.headerActionPill}>
+          <TouchableOpacity
+            style={styles.pillBtn}
+            onPress={() => router.push('/create-exercise')}
+          >
+            <Ionicons name="add" size={21} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <View style={styles.pillDivider} />
+
+          <TouchableOpacity style={styles.pillBtn} onPress={toggleSearchBar}>
+            <Ionicons
+              name={searchOpen ? 'close' : 'search'}
+              size={19}
+              color={searchOpen ? '#00ff00' : '#FFFFFF'}
+            />
+          </TouchableOpacity>
         </View>
       </View>
 
+      {(searchOpen || selectedGroup) && (
+        <View style={styles.searchSection}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={18} color="#64748B" />
+            <TextInput
+              style={styles.searchInput}
+              autoFocus={searchOpen && !selectedGroup}
+              placeholder={
+                selectedGroup
+                  ? `Buscar em ${selectedGroup}...`
+                  : 'Buscar em todos os exercícios...'
+              }
+              placeholderTextColor="#64748B"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color="#64748B" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {(selectedGroup || isSearchingGlobally) && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterScroll}
+            >
+              {['Todos', ...EQUIPMENT_TYPES].map((eq) => {
+                const active = selectedEquipment === eq;
+                return (
+                  <TouchableOpacity
+                    key={`eq-${eq}`}
+                    style={[styles.equipFilterChip, active && styles.equipFilterChipActive]}
+                    onPress={() => setSelectedEquipment(eq)}
+                  >
+                    <Text
+                      style={[
+                        styles.equipFilterChipText,
+                        active && styles.equipFilterChipTextActive,
+                      ]}
+                    >
+                      {eq}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+        </View>
+      )}
+
       {loading ? (
         <ActivityIndicator size="large" color="#00ff00" style={styles.loader} />
-      ) : (
+      ) : selectedGroup || isSearchingGlobally ? (
         <FlatList
           data={filteredExercises}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
+          renderItem={renderExerciseItem}
+          initialNumToRender={18}
+          maxToRenderPerBatch={20}
+          windowSize={10}
           contentContainerStyle={styles.listContainer}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>
-              {searchQuery ? "Nenhum exercício encontrado." : "Nenhum exercício cadastrado."}
-            </Text>
+            <View style={styles.emptyBox}>
+              <Ionicons name="barbell-outline" size={38} color="#334155" />
+              <Text style={styles.emptyText}>
+                Nenhum exercício encontrado com os filtros atuais.
+              </Text>
+              {selectedEquipment !== 'Todos' && (
+                <TouchableOpacity
+                  style={styles.emptyResetBtn}
+                  onPress={() => setSelectedEquipment('Todos')}
+                >
+                  <Text style={styles.emptyResetText}>Limpar filtro de equipamento</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => { setRefreshing(true); fetchExercises(); }}
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchExercises();
+              }}
+              tintColor="#00ff00"
+              colors={['#00ff00']}
+              progressBackgroundColor="#121824"
+            />
+          }
+        />
+      ) : (
+        <FlatList
+          data={muscleGroups}
+          keyExtractor={(item) => item.category}
+          renderItem={renderMuscleGroupItem}
+          contentContainerStyle={styles.groupsListContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchExercises();
+              }}
               tintColor="#00ff00"
               colors={['#00ff00']}
               progressBackgroundColor="#121824"
@@ -164,12 +433,12 @@ export default function ExercisesTabScreen() {
         />
       )}
 
-      {/* Botão Flutuante de Adição */}
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/create-exercise')}>
-        <Ionicons name="add" size={32} color="#000000" />
-      </TouchableOpacity>
+      <ExerciseDetailModal
+        exercise={detailExercise}
+        onClose={() => setDetailExercise(null)}
+        onGifUpdated={fetchExercises}
+      />
 
-      {/* Modal de Edição de Exercício */}
       <Modal
         visible={!!editingExercise}
         animationType="fade"
@@ -194,9 +463,9 @@ export default function ExercisesTabScreen() {
               placeholderTextColor="#64748B"
             />
 
-            <Text style={styles.inputLabel}>CATEGORIA</Text>
+            <Text style={styles.inputLabel}>GRUPO MUSCULAR</Text>
             <View style={styles.categoryWrap}>
-              {CATEGORIES.map((cat) => {
+              {EXERCISE_CATEGORIES.map((cat) => {
                 const isSelected = editCategory === cat;
                 return (
                   <TouchableOpacity
@@ -204,7 +473,12 @@ export default function ExercisesTabScreen() {
                     style={[styles.categoryChip, isSelected && styles.categoryChipActive]}
                     onPress={() => setEditCategory(cat)}
                   >
-                    <Text style={[styles.categoryChipText, isSelected && styles.categoryChipTextActive]}>
+                    <Text
+                      style={[
+                        styles.categoryChipText,
+                        isSelected && styles.categoryChipTextActive,
+                      ]}
+                    >
                       {cat}
                     </Text>
                   </TouchableOpacity>
@@ -212,8 +486,34 @@ export default function ExercisesTabScreen() {
               })}
             </View>
 
+            <Text style={styles.inputLabel}>EQUIPAMENTO</Text>
+            <View style={styles.categoryWrap}>
+              {EQUIPMENT_TYPES.map((eq) => {
+                const isSelected = editEquipment === eq;
+                return (
+                  <TouchableOpacity
+                    key={eq}
+                    style={[styles.categoryChip, isSelected && styles.equipChipActive]}
+                    onPress={() => setEditEquipment(eq)}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryChipText,
+                        isSelected && styles.categoryChipTextActive,
+                      ]}
+                    >
+                      {eq}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditingExercise(null)}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setEditingExercise(null)}
+              >
                 <Text style={styles.cancelBtnText}>Cancelar</Text>
               </TouchableOpacity>
 
@@ -230,42 +530,215 @@ export default function ExercisesTabScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0E14' },
-  header: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+  header: {
+    paddingHorizontal: 18,
+    paddingTop: 56,
+    paddingBottom: 14,
+    backgroundColor: '#121824',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  backBtn: { padding: 4, marginRight: 2 },
+  headerTitle: { fontSize: 19, fontWeight: 'bold', color: '#FFFFFF' },
+  headerSubtitle: { fontSize: 12, color: '#64748B', marginTop: 1 },
 
-  searchSection: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: '#0F172A', borderBottomWidth: 1, borderColor: '#1E293B' },
-  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121824', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#1E293B', gap: 8, height: 42 },
+  headerActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 4,
+    height: 38,
+  },
+  pillBtn: {
+    paddingHorizontal: 11,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pillDivider: {
+    width: 1,
+    height: 18,
+    backgroundColor: '#334155',
+  },
+
+  searchSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#0F172A',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#121824',
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    gap: 8,
+    height: 42,
+  },
   searchInput: { flex: 1, color: '#FFFFFF', fontSize: 13 },
 
-  listContainer: { padding: 20, paddingBottom: 100 },
-  card: { backgroundColor: '#121824', padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#1E293B', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardInfo: { flex: 1 },
+  filterScroll: { gap: 6, paddingRight: 16, marginTop: 8 },
+  equipFilterChip: {
+    backgroundColor: '#121824',
+    paddingVertical: 5,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  equipFilterChipActive: { backgroundColor: '#1E293B', borderColor: '#00ff00' },
+  equipFilterChipText: { color: '#94A3B8', fontSize: 11, fontWeight: '600' },
+  equipFilterChipTextActive: { color: '#00ff00', fontWeight: 'bold' },
+
+  groupsListContainer: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 40,
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderColor: '#141C2B',
+    gap: 14,
+  },
+  groupInfo: { flex: 1 },
+  groupTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
+  groupCount: { fontSize: 12, color: '#64748B', marginTop: 2 },
+
+  listContainer: { padding: 16, paddingBottom: 40 },
+  card: {
+    backgroundColor: '#121824',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cardInfo: { flex: 1, paddingRight: 8 },
   exerciseName: { fontSize: 15, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 6 },
-  badge: { backgroundColor: '#1E293B', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, alignSelf: 'flex-start' },
+  badgesRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  badge: {
+    backgroundColor: '#1E293B',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+  },
   badgeText: { color: '#00ff00', fontSize: 11, fontWeight: 'bold' },
+  equipBadge: {
+    backgroundColor: '#0F172A',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  equipBadgeText: { color: '#38BDF8', fontSize: 11, fontWeight: '600' },
+  targetMuscleText: { color: '#64748B', fontSize: 11, marginTop: 5 },
 
   cardActions: { flexDirection: 'row', gap: 8 },
-  actionBtn: { padding: 8, backgroundColor: '#1E293B', borderRadius: 8, borderWidth: 1, borderColor: '#334155' },
+  actionBtn: {
+    padding: 8,
+    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
 
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { color: '#64748B', textAlign: 'center', marginTop: 40, fontSize: 13 },
-  fab: { position: 'absolute', bottom: 24, right: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: '#00ff00', justifyContent: 'center', alignItems: 'center', elevation: 5 },
+  emptyBox: { alignItems: 'center', marginTop: 48, paddingHorizontal: 24 },
+  emptyText: { color: '#64748B', textAlign: 'center', marginTop: 10, fontSize: 13 },
+  emptyResetBtn: {
+    marginTop: 14,
+    backgroundColor: '#1E293B',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  emptyResetText: { color: '#00ff00', fontSize: 12, fontWeight: 'bold' },
 
-  // Estilos do Modal de Edição
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 20 },
-  modalCard: { backgroundColor: '#121824', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#1E293B' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: '#121824',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
-  inputLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', letterSpacing: 0.5, marginBottom: 6, marginTop: 10 },
-  modalInput: { backgroundColor: '#0F172A', borderRadius: 8, height: 44, paddingHorizontal: 12, color: '#FFFFFF', fontSize: 14, borderWidth: 1, borderColor: '#1E293B' },
-  categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 20 },
-  categoryChip: { backgroundColor: '#0F172A', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#1E293B' },
+  inputLabel: {
+    color: '#64748B',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+    marginTop: 8,
+  },
+  modalInput: {
+    backgroundColor: '#0F172A',
+    borderRadius: 8,
+    height: 44,
+    paddingHorizontal: 12,
+    color: '#FFFFFF',
+    fontSize: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 10 },
+  categoryChip: {
+    backgroundColor: '#0F172A',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
   categoryChipActive: { backgroundColor: '#00ff00', borderColor: '#00ff00' },
-  categoryChipText: { color: '#94A3B8', fontSize: 12, fontWeight: 'bold' },
+  equipChipActive: { backgroundColor: '#38BDF8', borderColor: '#38BDF8' },
+  categoryChipText: { color: '#94A3B8', fontSize: 11, fontWeight: 'bold' },
   categoryChipTextActive: { color: '#000000' },
+
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  cancelBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#1E293B', borderRadius: 8, alignItems: 'center' },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
   cancelBtnText: { color: '#94A3B8', fontWeight: 'bold', fontSize: 13 },
-  saveBtn: { flex: 1, paddingVertical: 12, backgroundColor: '#00ff00', borderRadius: 8, alignItems: 'center' },
-  saveBtnText: { color: '#000000', fontWeight: 'bold', fontSize: 13 }
+  saveBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    backgroundColor: '#00ff00',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  saveBtnText: { color: '#000000', fontWeight: 'bold', fontSize: 13 },
 });
