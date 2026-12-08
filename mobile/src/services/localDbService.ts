@@ -1,9 +1,15 @@
 import { db } from '../database/db';
+import { DEFAULT_EXERCISES } from '../data/defaultExercises';
 
 export interface Exercise {
   id: number;
   name: string;
   category: string;
+  equipment?: string;
+  target_muscle?: string;
+  instructions?: string;
+  gif_url?: string | null;
+  is_custom?: number;
 }
 
 export interface RoutineExercise {
@@ -115,36 +121,142 @@ export interface ExerciseProgressPoint {
   total_volume: number;
 }
 
+let hasSeededCatalogInSession = false;
+
+const ensureExercisesSchema = () => {
+  try {
+    db.execSync(`
+      CREATE TABLE IF NOT EXISTS exercises (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        equipment TEXT DEFAULT 'Livre',
+        target_muscle TEXT DEFAULT '',
+        instructions TEXT DEFAULT '',
+        gif_url TEXT DEFAULT NULL,
+        is_custom INTEGER DEFAULT 0
+      );
+    `);
+
+    const columns = db.getAllSync<{ name: string }>('PRAGMA table_info(exercises);');
+    const columnNames = new Set(columns.map((c) => c.name));
+
+    if (!columnNames.has('equipment')) {
+      db.execSync(`ALTER TABLE exercises ADD COLUMN equipment TEXT DEFAULT 'Livre';`);
+    }
+    if (!columnNames.has('target_muscle')) {
+      db.execSync(`ALTER TABLE exercises ADD COLUMN target_muscle TEXT DEFAULT '';`);
+    }
+    if (!columnNames.has('instructions')) {
+      db.execSync(`ALTER TABLE exercises ADD COLUMN instructions TEXT DEFAULT '';`);
+    }
+    if (!columnNames.has('gif_url')) {
+      db.execSync(`ALTER TABLE exercises ADD COLUMN gif_url TEXT DEFAULT NULL;`);
+    }
+    if (!columnNames.has('is_custom')) {
+      db.execSync(`ALTER TABLE exercises ADD COLUMN is_custom INTEGER DEFAULT 0;`);
+    }
+  } catch (err) {
+    console.error("Erro ao migrar schema de exercises:", err);
+  }
+};
+
 export const localDbService = {
+  // --- SINCRONIZAÇÃO IDEMPOTENTE DO CATÁLOGO PADRÃO ---
+  syncDefaultExercises: (force: boolean = false): number => {
+    try {
+      ensureExercisesSchema();
+      if (hasSeededCatalogInSession && !force) return 0;
+
+      const existingRows = db.getAllSync<Exercise>('SELECT * FROM exercises;');
+      const existingByName = new Map<string, Exercise>();
+
+      existingRows.forEach((row) => {
+        existingByName.set(row.name.trim().toLowerCase(), row);
+      });
+
+      let insertedCount = 0;
+
+      db.withTransactionSync(() => {
+        for (const item of DEFAULT_EXERCISES) {
+          const normalizedKey = item.name.trim().toLowerCase();
+          const existing = existingByName.get(normalizedKey);
+
+          if (!existing) {
+            db.runSync(
+              `INSERT INTO exercises (name, category, equipment, target_muscle, instructions, is_custom)
+               VALUES (?, ?, ?, ?, ?, 0);`,
+              [item.name, item.category, item.equipment, item.target_muscle, item.instructions]
+            );
+            insertedCount++;
+          } else if (existing.is_custom === 0 || !existing.instructions || existing.instructions.trim() === '') {
+            // Atualiza categoria e metadados do catálogo padrão sem alterar o ID original
+            db.runSync(
+              `UPDATE exercises
+               SET category = ?, equipment = ?, target_muscle = ?, instructions = ?
+               WHERE id = ?;`,
+              [item.category, item.equipment, item.target_muscle, item.instructions, existing.id]
+            );
+          }
+        }
+      });
+
+      hasSeededCatalogInSession = true;
+      return insertedCount;
+    } catch (err) {
+      console.error("Erro ao sincronizar catálogo de exercícios:", err);
+      return 0;
+    }
+  },
+
   // --- EXERCÍCIOS ---
   getExercises: (): Exercise[] => {
     try {
-      let list = db.getAllSync<Exercise>('SELECT * FROM exercises ORDER BY name ASC;');
-      if (list.length === 0) {
-        db.execSync(`
-          INSERT INTO exercises (name, category) VALUES 
-            ('Supino Reto', 'Peito'),
-            ('Supino Inclinado Máquina', 'Peito'),
-            ('Puxada Alta', 'Costas'),
-            ('Remada Curvada', 'Costas'),
-            ('Agachamento Livre', 'Pernas'),
-            ('Leg Press 45°', 'Pernas'),
-            ('Elevação Lateral', 'Ombros'),
-            ('Rosca Direta', 'Bíceps'),
-            ('Tríceps Corda', 'Tríceps');
-        `);
-        list = db.getAllSync<Exercise>('SELECT * FROM exercises ORDER BY name ASC;');
-      }
-      return list;
+      localDbService.syncDefaultExercises(false);
+      return db.getAllSync<Exercise>('SELECT * FROM exercises ORDER BY name ASC;');
     } catch (err) {
       console.error("Erro em getExercises:", err);
       return [];
     }
   },
 
-  createExercise: (name: string, category: string): number => {
+  getExerciseById: (id: number): Exercise | null => {
     try {
-      const res = db.runSync('INSERT INTO exercises (name, category) VALUES (?, ?);', [name, category]);
+      ensureExercisesSchema();
+      const row = db.getFirstSync<Exercise>('SELECT * FROM exercises WHERE id = ?;', [id]);
+      return row ?? null;
+    } catch (err) {
+      console.error("Erro em getExerciseById:", err);
+      return null;
+    }
+  },
+
+  updateExerciseGif: (id: number, gifUrl: string | null): boolean => {
+    try {
+      ensureExercisesSchema();
+      const cleanUrl = gifUrl && gifUrl.trim().length > 0 ? gifUrl.trim() : null;
+      db.runSync('UPDATE exercises SET gif_url = ? WHERE id = ?;', [cleanUrl, id]);
+      return true;
+    } catch (err) {
+      console.error("Erro ao atualizar GIF do exercício:", err);
+      return false;
+    }
+  },
+
+  createExercise: (
+    name: string,
+    category: string,
+    equipment: string = 'Livre',
+    targetMuscle: string = '',
+    instructions: string = ''
+  ): number => {
+    try {
+      ensureExercisesSchema();
+      const res = db.runSync(
+        `INSERT INTO exercises (name, category, equipment, target_muscle, instructions, is_custom)
+         VALUES (?, ?, ?, ?, ?, 1);`,
+        [name.trim(), category.trim(), equipment.trim() || 'Livre', targetMuscle.trim(), instructions.trim()]
+      );
       console.log("LOG: Exercício criado com ID:", res.lastInsertRowId);
       return res.lastInsertRowId;
     } catch (err) {
@@ -482,12 +594,20 @@ export const localDbService = {
   },
 
   // --- ATUALIZAR EXERCÍCIO ---
-  updateExercise: (id: number, name: string, category: string): boolean => {
+  updateExercise: (id: number, name: string, category: string, equipment?: string): boolean => {
     try {
-      db.runSync(
-        'UPDATE exercises SET name = ?, category = ? WHERE id = ?;',
-        [name.trim(), category.trim(), id]
-      );
+      ensureExercisesSchema();
+      if (equipment !== undefined) {
+        db.runSync(
+          'UPDATE exercises SET name = ?, category = ?, equipment = ? WHERE id = ?;',
+          [name.trim(), category.trim(), equipment.trim(), id]
+        );
+      } else {
+        db.runSync(
+          'UPDATE exercises SET name = ?, category = ? WHERE id = ?;',
+          [name.trim(), category.trim(), id]
+        );
+      }
       return true;
     } catch (err) {
       console.error("Erro ao atualizar exercício:", err);
@@ -521,12 +641,8 @@ export const localDbService = {
   // --- BACKUP & RESTAURAÇÃO DE DADOS ---
   exportDatabaseJSON: (): BackupData => {
     try {
+      ensureExercisesSchema();
       db.execSync(`
-        CREATE TABLE IF NOT EXISTS exercises (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          category TEXT NOT NULL
-        );
         CREATE TABLE IF NOT EXISTS workout_routines (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           name TEXT NOT NULL,
@@ -575,7 +691,7 @@ export const localDbService = {
       const exercise_logs = safeQuery<any>('SELECT * FROM exercise_logs;');
 
       return {
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         exercises,
         routines,
@@ -595,8 +711,8 @@ export const localDbService = {
         throw new Error("Formato de backup inválido.");
       }
 
+      ensureExercisesSchema();
       db.execSync(`
-        CREATE TABLE IF NOT EXISTS exercises (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, category TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS workout_routines (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT);
         CREATE TABLE IF NOT EXISTS routine_exercises (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id INTEGER NOT NULL, exercise_id INTEGER NOT NULL, target_sets INTEGER, target_reps TEXT, rest_time_seconds INTEGER, order_index INTEGER);
         CREATE TABLE IF NOT EXISTS workout_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id INTEGER, routine_name TEXT, start_time TEXT NOT NULL, end_time TEXT NOT NULL);
@@ -613,8 +729,18 @@ export const localDbService = {
 
       backup.exercises.forEach((ex) => {
         db.runSync(
-          'INSERT INTO exercises (id, name, category) VALUES (?, ?, ?);',
-          [ex.id, ex.name, ex.category]
+          `INSERT INTO exercises (id, name, category, equipment, target_muscle, instructions, gif_url, is_custom)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+          [
+            ex.id,
+            ex.name,
+            ex.category,
+            ex.equipment || 'Livre',
+            ex.target_muscle || '',
+            ex.instructions || '',
+            ex.gif_url ?? null,
+            ex.is_custom ?? 0,
+          ]
         );
       });
 
@@ -654,6 +780,9 @@ export const localDbService = {
         });
       }
 
+      hasSeededCatalogInSession = false;
+      localDbService.syncDefaultExercises(true);
+
       return true;
     } catch (err) {
       console.error("Erro ao importar banco:", err);
@@ -670,6 +799,7 @@ export const localDbService = {
         DELETE FROM workout_routines;
         DELETE FROM exercises;
       `);
+      hasSeededCatalogInSession = false;
       return true;
     } catch (err) {
       console.error("Erro ao resetar banco:", err);
@@ -680,7 +810,6 @@ export const localDbService = {
   // --- REORDENAR EXERCÍCIOS DA ROTINA ---
   moveRoutineExercise: (routineId: number, routineExerciseId: number, direction: 'up' | 'down'): boolean => {
     try {
-      // Busca todos os exercícios da rotina ordenados pelo order_index
       const exercises = db.getAllSync<{ id: number; order_index: number }>(`
         SELECT id, order_index FROM routine_exercises 
         WHERE routine_id = ? 
@@ -692,7 +821,6 @@ export const localDbService = {
 
       const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
 
-      // Impede movimentação fora dos limites da lista
       if (targetIndex < 0 || targetIndex >= exercises.length) return false;
 
       const currentItem = exercises[currentIndex];
