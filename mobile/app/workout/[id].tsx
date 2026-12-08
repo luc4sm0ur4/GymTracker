@@ -144,10 +144,11 @@ export default function WorkoutSessionScreen() {
             if (existingSets.length > 0) {
               if (existingSets.length < setsCount) {
                 const diff = setsCount - existingSets.length;
+                const lastWeight = existingSets[existingSets.length - 1]?.weight_kg || '0';
                 const extraSets = Array.from({ length: diff }, (_, i) => ({
                   set_number: existingSets.length + i + 1,
                   reps_completed: ex.target_reps || '10',
-                  weight_kg: '0',
+                  weight_kg: lastWeight,
                   completed: false,
                 }));
                 updatedLogs[ex.exercise_id] = [...existingSets, ...extraSets];
@@ -235,17 +236,56 @@ export default function WorkoutSessionScreen() {
     });
   };
 
+  // Propaga a carga inserida na série atual para as séries posteriores ainda não concluídas
+  const propagateSetWeight = (exerciseId: number, setIndex: number) => {
+    setSessionLogs((prev) => {
+      const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
+      const sourceSet = current[setIndex];
+      if (!sourceSet) return prev;
+
+      const rawWeight = String(sourceSet.weight_kg ?? '').trim();
+      if (!rawWeight) return prev;
+
+      const updated = current.map((set, idx) => {
+        if (idx > setIndex && !set.completed) {
+          return { ...set, weight_kg: rawWeight };
+        }
+        return set;
+      });
+
+      return { ...prev, [exerciseId]: updated };
+    });
+  };
+
   const toggleSetCompleted = (exerciseId: number, setIndex: number, defaultRestSeconds: number) => {
     setSessionLogs((prev) => {
       const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
       const isNowCompleted = !current[setIndex].completed;
-      current[setIndex] = { ...current[setIndex], completed: isNowCompleted };
+      const currentWeight = String(current[setIndex].weight_kg ?? '').trim();
+
+      const updated = current.map((set, idx) => {
+        if (idx === setIndex) {
+          return { ...set, completed: isNowCompleted };
+        }
+        // Caso o usuário conclua a série direto sem fechar o teclado antes, preenche as séries seguintes ainda zeradas
+        if (
+          isNowCompleted &&
+          idx > setIndex &&
+          !set.completed &&
+          (String(set.weight_kg) === '0' || String(set.weight_kg).trim() === '') &&
+          currentWeight !== '' &&
+          currentWeight !== '0'
+        ) {
+          return { ...set, weight_kg: currentWeight };
+        }
+        return set;
+      });
 
       if (isNowCompleted) {
         startRestTimer(defaultRestSeconds);
       }
 
-      return { ...prev, [exerciseId]: current };
+      return { ...prev, [exerciseId]: updated };
     });
   };
 
@@ -258,12 +298,13 @@ export default function WorkoutSessionScreen() {
       const logsForEx = sessionLogs[ex.exercise_id] || [];
       logsForEx.forEach((log) => {
         if (log.completed) {
+          const normalizedWeight = parseFloat(String(log.weight_kg).replace(',', '.')) || 0;
           flattenedLogs.push({
             exercise_id: ex.exercise_id,
             exercise_name: ex.exercise_details.name,
             set_number: log.set_number,
             reps_completed: parseInt(log.reps_completed, 10) || 0,
-            weight_kg: parseFloat(log.weight_kg) || 0,
+            weight_kg: normalizedWeight,
           });
         }
       });
@@ -315,7 +356,10 @@ export default function WorkoutSessionScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, restTimeLeft !== null && { paddingBottom: 110 }]}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, restTimeLeft !== null && { paddingBottom: 110 }]}
+      >
         {routine.exercises.map((ex, exIndex) => {
           const isFirst = exIndex === 0;
           const isLast = exIndex === routine.exercises.length - 1;
@@ -388,14 +432,19 @@ export default function WorkoutSessionScreen() {
 
                   <TextInput
                     style={styles.setInput}
-                    keyboardType="numeric"
+                    keyboardType="decimal-pad"
+                    returnKeyType="done"
+                    selectTextOnFocus
                     value={String(set.weight_kg)}
                     onChangeText={(val) => updateSetLog(ex.exercise_id, setIndex, 'weight_kg', val)}
+                    onEndEditing={() => propagateSetWeight(ex.exercise_id, setIndex)}
                   />
 
                   <TextInput
                     style={styles.setInput}
                     keyboardType="numeric"
+                    returnKeyType="done"
+                    selectTextOnFocus
                     value={String(set.reps_completed)}
                     onChangeText={(val) => updateSetLog(ex.exercise_id, setIndex, 'reps_completed', val)}
                   />
