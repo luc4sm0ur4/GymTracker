@@ -1,42 +1,72 @@
-import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
+import { useState, useCallback, useMemo, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  TextInput,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+} from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { localDbService, Exercise } from '../../src/services/localDbService';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { localDbService, Exercise, Routine } from '../../src/services/localDbService';
+import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from '../../src/data/defaultExercises';
+import { MuscleGroupIcon } from '../../src/components/MuscleGroupIcon';
+import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
+import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
+
+interface SelectedExerciseConfig {
+  sets: string;
+  reps: string;
+  rest: string;
+}
+
+interface MuscleGroupSummary {
+  category: string;
+  count: number;
+  selectedInGroup: number;
+}
+
+const normalizeText = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
 export default function AddToRoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
-  const rawId = Array.isArray(id) ? id[0] : id;
-  const routineId = parseInt(rawId || '0', 10);
+  const routineId = parseInt(Array.isArray(id) ? id[0] : id || '0', 10);
 
+  const [routine, setRoutine] = useState<Routine | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [existingExerciseIds, setExistingExerciseIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedExerciseIds, setSelectedExerciseIds] = useState<number[]>([]);
-  const [targetSets, setTargetSets] = useState('3');
-  const [targetReps, setTargetReps] = useState('10');
-  const [restTime, setRestTime] = useState('60');
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedEquipment, setSelectedEquipment] = useState<string>('Todos');
+  const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
+
+  const [selectedConfigs, setSelectedConfigs] = useState<Record<number, SelectedExerciseConfig>>({});
 
   const loadData = useCallback(() => {
-    if (!routineId) return;
-    setLoading(true);
     try {
-      // Carrega o catálogo completo
-      const allExercises = localDbService.getExercises();
-      setExercises(allExercises);
-
-      // Carrega exercícios que já pertencem à rotina
-      const currentRoutine = localDbService.getRoutineById(routineId);
-      if (currentRoutine) {
-        const addedIds = currentRoutine.exercises.map((e) => e.exercise_id);
-        setExistingExerciseIds(addedIds);
+      if (routineId) {
+        const currentRoutine = localDbService.getRoutineById(routineId);
+        setRoutine(currentRoutine);
       }
-    } catch (error) {
-      console.error("Erro ao carregar exercícios:", error);
-      Alert.alert("Erro", "Não foi possível carregar a lista de exercícios.");
+      const catalog = localDbService.getExercises();
+      setExercises(catalog);
+    } catch (err) {
+      console.error('Erro ao carregar catálogo para rotina:', err);
     } finally {
       setLoading(false);
     }
@@ -48,159 +78,644 @@ export default function AddToRoutineScreen() {
     }, [loadData])
   );
 
-  const toggleSelectExercise = (exerciseId: number) => {
-    // Impede seleção de exercício já cadastrado
-    if (existingExerciseIds.includes(exerciseId)) return;
+  useEffect(() => {
+    const onBackPress = () => {
+      if (selectedGroup) {
+        setSelectedGroup(null);
+        setSelectedEquipment('Todos');
+        setSearchQuery('');
+        return true;
+      }
+      return false;
+    };
 
-    setSelectedExerciseIds((prev) =>
-      prev.includes(exerciseId)
-        ? prev.filter((item) => item !== exerciseId)
-        : [...prev, exerciseId]
-    );
-  };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [selectedGroup]);
 
-  const handleAddBatch = () => {
-    if (selectedExerciseIds.length === 0) {
-      Alert.alert("Atenção", "Selecione ao menos um exercício novo da lista.");
-      return;
-    }
+  const alreadyInRoutineIds = useMemo(() => {
+    const ids = new Set<number>();
+    routine?.exercises.forEach((item) => ids.add(item.exercise_id));
+    return ids;
+  }, [routine]);
 
-    try {
-      const sets = parseInt(targetSets, 10) || 3;
-      const reps = targetReps || '10';
-      const rest = parseInt(restTime, 10) || 60;
+  const muscleGroups: MuscleGroupSummary[] = useMemo(() => {
+    const counts = new Map<string, number>();
+    const selectedCounts = new Map<string, number>();
 
-      for (const exerciseId of selectedExerciseIds) {
-        localDbService.addExerciseToRoutine(routineId, exerciseId, sets, reps, rest);
+    exercises.forEach((ex) => {
+      const cat = ex.category || 'Geral';
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+      if (selectedConfigs[ex.id]) {
+        selectedCounts.set(cat, (selectedCounts.get(cat) || 0) + 1);
+      }
+    });
+
+    const orderedCategories: string[] = [...EXERCISE_CATEGORIES];
+    counts.forEach((_, key) => {
+      if (!orderedCategories.includes(key)) {
+        orderedCategories.push(key);
+      }
+    });
+
+    return orderedCategories
+      .map((cat) => ({
+        category: cat,
+        count: counts.get(cat) || 0,
+        selectedInGroup: selectedCounts.get(cat) || 0,
+      }))
+      .filter((item) => item.count > 0);
+  }, [exercises, selectedConfigs]);
+
+  const isSearchingGlobally = searchQuery.trim().length > 0 && !selectedGroup;
+
+  const filteredExercises = useMemo(() => {
+    const query = normalizeText(searchQuery);
+
+    return exercises.filter((ex) => {
+      if (selectedGroup && ex.category !== selectedGroup) return false;
+
+      const exEquipment = ex.equipment || 'Livre';
+      if (selectedEquipment !== 'Todos' && exEquipment !== selectedEquipment) {
+        return false;
       }
 
-      const totalAdded = selectedExerciseIds.length;
-      Alert.alert(
-        "Sucesso! 🎉",
-        `${totalAdded} ${totalAdded === 1 ? 'exercício adicionado' : 'exercícios adicionados'} à rotina.`,
-        [{ text: "OK", onPress: () => router.back() }]
+      if (!query) return true;
+
+      const haystack = normalizeText(
+        `${ex.name} ${ex.category} ${exEquipment} ${ex.target_muscle || ''}`
       );
-    } catch (error) {
-      console.error("Erro ao vincular exercícios em lote:", error);
-      Alert.alert("Erro", "Não foi possível vincular os exercícios à rotina.");
+      return haystack.includes(query);
+    });
+  }, [exercises, selectedGroup, selectedEquipment, searchQuery]);
+
+  const handleHeaderBack = () => {
+    if (selectedGroup) {
+      setSelectedGroup(null);
+      setSelectedEquipment('Todos');
+      setSearchQuery('');
+    } else {
+      router.back();
     }
   };
 
-  const renderItem = ({ item }: { item: Exercise }) => {
-    const isAlreadyAdded = existingExerciseIds.includes(item.id);
-    const isSelected = selectedExerciseIds.includes(item.id);
+  const toggleSelectExercise = (exerciseId: number) => {
+    if (alreadyInRoutineIds.has(exerciseId)) return;
+
+    setSelectedConfigs((prev) => {
+      const updated = { ...prev };
+      if (updated[exerciseId]) {
+        delete updated[exerciseId];
+      } else {
+        updated[exerciseId] = { sets: '3', reps: '10', rest: '60' };
+      }
+      return updated;
+    });
+  };
+
+  const updateSelectedConfig = (
+    exerciseId: number,
+    field: keyof SelectedExerciseConfig,
+    value: string
+  ) => {
+    setSelectedConfigs((prev) => {
+      const current = prev[exerciseId];
+      if (!current) return prev;
+      return {
+        ...prev,
+        [exerciseId]: { ...current, [field]: value },
+      };
+    });
+  };
+
+  const selectedCount = Object.keys(selectedConfigs).length;
+
+  const handleConfirmBatchAdd = () => {
+    if (!routineId || selectedCount === 0) return;
+
+    try {
+      Object.entries(selectedConfigs).forEach(([exIdStr, cfg]) => {
+        const exerciseId = Number(exIdStr);
+        const sets = parseInt(cfg.sets, 10) || 3;
+        const reps = cfg.reps.trim() || '10';
+        const rest = parseInt(cfg.rest, 10) || 60;
+
+        localDbService.addExerciseToRoutine(routineId, exerciseId, sets, reps, rest);
+      });
+
+      router.back();
+    } catch (err) {
+      console.error('Erro ao adicionar exercícios à rotina:', err);
+      Alert.alert('Erro', 'Não foi possível adicionar os exercícios selecionados.');
+    }
+  };
+
+  const renderGroupItem = ({ item }: { item: MuscleGroupSummary }) => (
+    <TouchableOpacity
+      style={styles.groupRow}
+      activeOpacity={0.7}
+      onPress={() => {
+        setSelectedGroup(item.category);
+        setSelectedEquipment('Todos');
+        setSearchQuery('');
+      }}
+    >
+      <MuscleGroupIcon category={item.category} size={48} />
+
+      <View style={styles.groupInfo}>
+        <Text style={styles.groupTitle}>{item.category}</Text>
+        <Text style={styles.groupCount}>
+          {item.count} {item.count === 1 ? 'exercício' : 'exercícios'}
+        </Text>
+      </View>
+
+      {item.selectedInGroup > 0 && (
+        <View style={styles.groupSelectedPill}>
+          <Text style={styles.groupSelectedText}>+{item.selectedInGroup}</Text>
+        </View>
+      )}
+
+      <Ionicons name="chevron-forward" size={18} color="#475569" />
+    </TouchableOpacity>
+  );
+
+  const renderExerciseItem = ({ item }: { item: Exercise }) => {
+    const isAlreadyAdded = alreadyInRoutineIds.has(item.id);
+    const config = selectedConfigs[item.id];
+    const isSelected = Boolean(config);
 
     return (
-      <TouchableOpacity
+      <View
         style={[
           styles.card,
           isSelected && styles.cardSelected,
           isAlreadyAdded && styles.cardDisabled,
         ]}
-        onPress={() => toggleSelectExercise(item.id)}
-        disabled={isAlreadyAdded}
-        activeOpacity={0.7}
       >
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={[styles.exerciseName, isAlreadyAdded && styles.textDisabled]}>
+        <TouchableOpacity
+          style={styles.cardTopRow}
+          activeOpacity={0.75}
+          disabled={isAlreadyAdded}
+          onPress={() => toggleSelectExercise(item.id)}
+        >
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setPreviewExercise(item)}
+            style={{ marginRight: 12 }}
+          >
+            <ExerciseMediaPreview
+              exerciseId={item.id}
+              exerciseName={item.name}
+              category={item.category}
+              gifUrl={item.gif_url}
+              variant="thumbnail"
+            />
+          </TouchableOpacity>
+
+          <View style={styles.cardInfo}>
+            <Text
+              style={[
+                styles.exerciseName,
+                isAlreadyAdded && styles.exerciseNameDisabled,
+              ]}
+            >
               {item.name}
             </Text>
-            {isAlreadyAdded && (
-              <View style={styles.badgeAlreadyAdded}>
-                <Text style={styles.badgeText}>Já no treino</Text>
-              </View>
+
+            <View style={styles.badgesRow}>
+              {!selectedGroup && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{item.category}</Text>
+                </View>
+              )}
+
+              {!!item.equipment && (
+                <View style={styles.equipBadge}>
+                  <Text style={styles.equipBadgeText}>{item.equipment}</Text>
+                </View>
+              )}
+
+              {isAlreadyAdded && (
+                <View style={styles.addedBadge}>
+                  <Text style={styles.addedBadgeText}>Já na rotina</Text>
+                </View>
+              )}
+            </View>
+
+            {!!item.target_muscle && (
+              <Text style={styles.targetMuscleText} numberOfLines={1}>
+                Alvo: {item.target_muscle}
+              </Text>
             )}
           </View>
-          <Text style={styles.categoryText}>{item.category}</Text>
-        </View>
 
-        <Ionicons
-          name={isAlreadyAdded ? "checkmark-circle" : isSelected ? "checkbox" : "square-outline"}
-          size={24}
-          color={isAlreadyAdded ? "#334155" : isSelected ? "#00ff00" : "#64748B"}
-        />
-      </TouchableOpacity>
+          <View
+            style={[
+              styles.checkbox,
+              isSelected && styles.checkboxSelected,
+              isAlreadyAdded && styles.checkboxDisabled,
+            ]}
+          >
+            {(isSelected || isAlreadyAdded) && (
+              <Ionicons
+                name="checkmark"
+                size={16}
+                color={isAlreadyAdded ? '#64748B' : '#000000'}
+              />
+            )}
+          </View>
+        </TouchableOpacity>
+
+        {isSelected && config && (
+          <View style={styles.configRow}>
+            <View style={styles.configField}>
+              <Text style={styles.configLabel}>SÉRIES</Text>
+              <TextInput
+                style={styles.configInput}
+                keyboardType="numeric"
+                selectTextOnFocus
+                value={config.sets}
+                onChangeText={(val) => updateSelectedConfig(item.id, 'sets', val)}
+              />
+            </View>
+
+            <View style={styles.configField}>
+              <Text style={styles.configLabel}>REPS</Text>
+              <TextInput
+                style={styles.configInput}
+                selectTextOnFocus
+                value={config.reps}
+                onChangeText={(val) => updateSelectedConfig(item.id, 'reps', val)}
+              />
+            </View>
+
+            <View style={styles.configField}>
+              <Text style={styles.configLabel}>DESCANSO (S)</Text>
+              <TextInput
+                style={styles.configInput}
+                keyboardType="numeric"
+                selectTextOnFocus
+                value={config.rest}
+                onChangeText={(val) => updateSelectedConfig(item.id, 'rest', val)}
+              />
+            </View>
+          </View>
+        )}
+      </View>
     );
   };
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="close" size={28} color="#FFFFFF" />
+        <TouchableOpacity onPress={handleHeaderBack} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Adicionar Exercícios</Text>
-        <TouchableOpacity onPress={handleAddBatch} disabled={selectedExerciseIds.length === 0}>
-          <Text style={[styles.saveText, selectedExerciseIds.length === 0 && styles.saveTextDisabled]}>
-            {selectedExerciseIds.length > 0 ? `Salvar (${selectedExerciseIds.length})` : 'Salvar'}
+
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {selectedGroup || 'Adicionar à Rotina'}
           </Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>
+            {selectedGroup
+              ? `${filteredExercises.length} ${filteredExercises.length === 1 ? 'exercício' : 'exercícios'}`
+              : routine?.name || `${exercises.length} exercícios disponíveis`}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.newExerciseBtn}
+          onPress={() => router.push('/create-exercise')}
+        >
+          <Ionicons name="add" size={16} color="#00ff00" />
+          <Text style={styles.newExerciseText}>Novo</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.configBar}>
-        <View style={styles.configItem}>
-          <Text style={styles.configLabel}>SÉRIES</Text>
+      <View style={styles.searchSection}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={18} color="#64748B" />
           <TextInput
-            style={styles.configInput}
-            keyboardType="numeric"
-            value={targetSets}
-            onChangeText={setTargetSets}
+            style={styles.searchInput}
+            placeholder={
+              selectedGroup
+                ? `Buscar em ${selectedGroup}...`
+                : 'Buscar exercício por nome ou músculo...'
+            }
+            placeholderTextColor="#64748B"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={18} color="#64748B" />
+            </TouchableOpacity>
+          )}
         </View>
 
-        <View style={styles.configItem}>
-          <Text style={styles.configLabel}>REPETIÇÕES</Text>
-          <TextInput
-            style={styles.configInput}
-            value={targetReps}
-            onChangeText={setTargetReps}
-          />
-        </View>
-
-        <View style={styles.configItem}>
-          <Text style={styles.configLabel}>DESCANSO (S)</Text>
-          <TextInput
-            style={styles.configInput}
-            keyboardType="numeric"
-            value={restTime}
-            onChangeText={setRestTime}
-          />
-        </View>
+        {(selectedGroup || isSearchingGlobally) && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
+          >
+            {['Todos', ...EQUIPMENT_TYPES].map((eq) => {
+              const active = selectedEquipment === eq;
+              return (
+                <TouchableOpacity
+                  key={`eq-${eq}`}
+                  style={[styles.equipFilterChip, active && styles.equipFilterChipActive]}
+                  onPress={() => setSelectedEquipment(eq)}
+                >
+                  <Text
+                    style={[
+                      styles.equipFilterChipText,
+                      active && styles.equipFilterChipTextActive,
+                    ]}
+                  >
+                    {eq}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       {loading ? (
         <ActivityIndicator size="large" color="#00ff00" style={styles.loader} />
+      ) : selectedGroup || isSearchingGlobally ? (
+        <FlatList
+          data={filteredExercises}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderExerciseItem}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={18}
+          maxToRenderPerBatch={20}
+          windowSize={10}
+          contentContainerStyle={[
+            styles.listContainer,
+            selectedCount > 0 && { paddingBottom: 110 + insets.bottom },
+          ]}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Ionicons name="barbell-outline" size={38} color="#334155" />
+              <Text style={styles.emptyText}>
+                Nenhum exercício encontrado com os filtros atuais.
+              </Text>
+            </View>
+          }
+        />
       ) : (
         <FlatList
-          data={exercises}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
-          contentContainerStyle={styles.listContainer}
+          data={muscleGroups}
+          keyExtractor={(item) => item.category}
+          renderItem={renderGroupItem}
+          contentContainerStyle={[
+            styles.groupsListContainer,
+            selectedCount > 0 && { paddingBottom: 110 + insets.bottom },
+          ]}
         />
       )}
+
+      {selectedCount > 0 && (
+        <View
+          style={[
+            styles.footerBar,
+            { paddingBottom: Math.max(insets.bottom, 14) },
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.confirmBtn}
+            onPress={handleConfirmBatchAdd}
+          >
+            <Ionicons name="checkmark-circle" size={20} color="#000000" />
+            <Text style={styles.confirmBtnText}>
+              Adicionar {selectedCount}{' '}
+              {selectedCount === 1 ? 'Exercício' : 'Exercícios'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <ExerciseDetailModal
+        exercise={previewExercise}
+        onClose={() => setPreviewExercise(null)}
+        onGifUpdated={loadData}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0E14' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 56, paddingBottom: 16, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 12,
+    backgroundColor: '#121824',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
+  backBtn: { padding: 4 },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
-  saveText: { color: '#00ff00', fontSize: 15, fontWeight: 'bold' },
-  saveTextDisabled: { color: '#475569' },
-  configBar: { flexDirection: 'row', justifyContent: 'space-around', padding: 16, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
-  configItem: { alignItems: 'center', width: '30%' },
-  configLabel: { color: '#64748B', fontSize: 11, fontWeight: 'bold', marginBottom: 4 },
-  configInput: { backgroundColor: '#1E293B', color: '#FFFFFF', textAlign: 'center', borderRadius: 8, padding: 8, width: '100%', fontSize: 15, borderWidth: 1, borderColor: '#334155' },
-  listContainer: { padding: 16 },
-  card: { backgroundColor: '#121824', padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#1E293B', flexDirection: 'row', alignItems: 'center' },
-  cardSelected: { borderColor: '#00ff00', backgroundColor: '#0A290A' },
-  cardDisabled: { opacity: 0.5, backgroundColor: '#0B0E14' },
-  exerciseName: { fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' },
-  textDisabled: { color: '#64748B' },
-  categoryText: { color: '#64748B', fontSize: 12, marginTop: 2 },
-  badgeAlreadyAdded: { backgroundColor: '#1E293B', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#334155' },
-  badgeText: { color: '#94A3B8', fontSize: 10, fontWeight: 'bold' },
+  headerSubtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  newExerciseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#1E293B',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  newExerciseText: { color: '#00ff00', fontSize: 12, fontWeight: 'bold' },
+
+  searchSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#0F172A',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#121824',
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    gap: 8,
+    height: 42,
+  },
+  searchInput: { flex: 1, color: '#FFFFFF', fontSize: 13 },
+
+  filterScroll: { gap: 6, paddingRight: 16, marginTop: 8 },
+  equipFilterChip: {
+    backgroundColor: '#121824',
+    paddingVertical: 5,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  equipFilterChipActive: { backgroundColor: '#1E293B', borderColor: '#00ff00' },
+  equipFilterChipText: { color: '#94A3B8', fontSize: 11, fontWeight: '600' },
+  equipFilterChipTextActive: { color: '#00ff00', fontWeight: 'bold' },
+
+  groupsListContainer: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 40,
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderColor: '#141C2B',
+    gap: 14,
+  },
+  groupInfo: { flex: 1 },
+  groupTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
+  groupCount: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  groupSelectedPill: {
+    backgroundColor: '#00ff00',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  groupSelectedText: { color: '#000000', fontSize: 11, fontWeight: 'bold' },
+
+  listContainer: { padding: 16, paddingBottom: 40 },
+  card: {
+    backgroundColor: '#121824',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  cardSelected: {
+    borderColor: '#00ff00',
+    backgroundColor: '#0A290A',
+  },
+  cardDisabled: {
+    opacity: 0.5,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cardInfo: { flex: 1, paddingRight: 10 },
+  exerciseName: { fontSize: 15, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 6 },
+  exerciseNameDisabled: { color: '#94A3B8' },
+  badgesRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  badge: {
+    backgroundColor: '#1E293B',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+  },
+  badgeText: { color: '#00ff00', fontSize: 11, fontWeight: 'bold' },
+  equipBadge: {
+    backgroundColor: '#0F172A',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  equipBadgeText: { color: '#38BDF8', fontSize: 11, fontWeight: '600' },
+  addedBadge: {
+    backgroundColor: '#1E293B',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  addedBadgeText: { color: '#94A3B8', fontSize: 10, fontWeight: 'bold' },
+  targetMuscleText: { color: '#64748B', fontSize: 11, marginTop: 5 },
+
+  checkbox: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#475569',
+    backgroundColor: '#0B0E14',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxSelected: {
+    backgroundColor: '#00ff00',
+    borderColor: '#00ff00',
+  },
+  checkboxDisabled: {
+    backgroundColor: '#1E293B',
+    borderColor: '#334155',
+  },
+
+  configRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderColor: '#1E3A1E',
+  },
+  configField: { flex: 1 },
+  configLabel: {
+    color: '#94A3B8',
+    fontSize: 9,
+    fontWeight: 'bold',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  configInput: {
+    backgroundColor: '#0B0E14',
+    color: '#FFFFFF',
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: 'bold',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyBox: { alignItems: 'center', marginTop: 48, paddingHorizontal: 24 },
+  emptyText: { color: '#64748B', textAlign: 'center', marginTop: 10, fontSize: 13 },
+
+  footerBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#121824',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderColor: '#1E293B',
+  },
+  confirmBtn: {
+    backgroundColor: '#00ff00',
+    borderRadius: 12,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+  },
+  confirmBtnText: { color: '#000000', fontSize: 15, fontWeight: 'bold' },
 });
