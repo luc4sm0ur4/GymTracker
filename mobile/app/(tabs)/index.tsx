@@ -1,17 +1,37 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { localDbService, WeeklyStats, WorkoutSession, Routine } from '../../src/services/localDbService';
+import {
+  localDbService,
+  WeeklyStats,
+  WorkoutSession,
+  Routine,
+} from '../../src/services/localDbService';
+import {
+  settingsService,
+  DEFAULT_SETTINGS,
+  WeightUnit,
+} from '../../src/services/settingsService';
 
 const WEEK_DAYS_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 export default function DashboardHomeScreen() {
   const router = useRouter();
 
+  const [athleteName, setAthleteName] = useState(DEFAULT_SETTINGS.athleteName);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(DEFAULT_SETTINGS.weightUnit);
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStats>({
     completedThisWeek: 0,
-    targetWeekly: 4,
+    targetWeekly: DEFAULT_SETTINGS.weeklyGoal,
     activeDays: [false, false, false, false, false, false, false],
   });
   const [latestSession, setLatestSession] = useState<WorkoutSession | null>(null);
@@ -21,15 +41,18 @@ export default function DashboardHomeScreen() {
 
   const loadDashboardData = useCallback(() => {
     try {
-      const stats = localDbService.getWeeklyStats(4);
+      const prefs = settingsService.getSettings();
+      const stats = localDbService.getWeeklyStats(prefs.weeklyGoal);
       const last = localDbService.getLatestWorkoutSession();
       const allRoutines = localDbService.getRoutines();
 
+      setAthleteName(prefs.athleteName);
+      setWeightUnit(prefs.weightUnit);
       setWeeklyStats(stats);
       setLatestSession(last);
       setRoutines(allRoutines);
     } catch (error) {
-      console.error("Erro ao carregar dados do Dashboard:", error);
+      console.error('Erro ao carregar dados do Dashboard:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -44,7 +67,11 @@ export default function DashboardHomeScreen() {
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
-    return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
   };
 
   const calculateDurationMinutes = (startIso: string, endIso: string) => {
@@ -55,16 +82,30 @@ export default function DashboardHomeScreen() {
   };
 
   const calculateSessionVolume = (session: WorkoutSession) => {
-    return session.logs.reduce((acc, l) => acc + (l.weight_kg * l.reps_completed), 0);
+    const totalKg = session.logs.reduce(
+      (acc, l) => acc + l.weight_kg * l.reps_completed,
+      0
+    );
+    return settingsService.toDisplayWeight(totalKg, weightUnit);
   };
+
+  const safeWeeklyTarget = Math.max(1, weeklyStats.targetWeekly);
+  const greetingLabel =
+    athleteName && athleteName !== DEFAULT_SETTINGS.athleteName
+      ? `OLÁ, ${athleteName.toUpperCase()}`
+      : 'BEM-VINDO AO';
 
   return (
     <View style={styles.container}>
       {/* Cabeçalho com Atalhos: Histórico, Estatísticas e Configurações */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.greetingText}>BEM-VINDO AO</Text>
-          <Text style={styles.brandTitle}>GymTracker <Text style={styles.brandAccent}>PRO</Text></Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.greetingText} numberOfLines={1}>
+            {greetingLabel}
+          </Text>
+          <Text style={styles.brandTitle}>
+            GymTracker <Text style={styles.brandAccent}>PRO</Text>
+          </Text>
         </View>
 
         <View style={styles.headerActions}>
@@ -72,11 +113,17 @@ export default function DashboardHomeScreen() {
             <Ionicons name="time-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/progression')}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => router.push('/progression')}
+          >
             <Ionicons name="stats-chart" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.iconBtnActive} onPress={() => router.push('./settings')}>
+          <TouchableOpacity
+            style={styles.iconBtnActive}
+            onPress={() => router.push('/settings')}
+          >
             <Ionicons name="settings-outline" size={20} color="#00ff00" />
           </TouchableOpacity>
         </View>
@@ -90,7 +137,10 @@ export default function DashboardHomeScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => { setRefreshing(true); loadDashboardData(); }}
+              onRefresh={() => {
+                setRefreshing(true);
+                loadDashboardData();
+              }}
               tintColor="#00ff00"
               colors={['#00ff00']}
               progressBackgroundColor="#121824"
@@ -113,7 +163,12 @@ export default function DashboardHomeScreen() {
               <View
                 style={[
                   styles.progressBar,
-                  { width: `${Math.min((weeklyStats.completedThisWeek / weeklyStats.targetWeekly) * 100, 100)}%` }
+                  {
+                    width: `${Math.min(
+                      (weeklyStats.completedThisWeek / safeWeeklyTarget) * 100,
+                      100
+                    )}%`,
+                  },
                 ]}
               />
             </View>
@@ -126,7 +181,12 @@ export default function DashboardHomeScreen() {
                     <View style={[styles.dayDot, isActive && styles.dayDotActive]}>
                       {isActive && <Ionicons name="checkmark" size={12} color="#000000" />}
                     </View>
-                    <Text style={[styles.dayLabelText, isActive && styles.dayLabelTextActive]}>
+                    <Text
+                      style={[
+                        styles.dayLabelText,
+                        isActive && styles.dayLabelTextActive,
+                      ]}
+                    >
                       {dayLabel}
                     </Text>
                   </View>
@@ -149,14 +209,20 @@ export default function DashboardHomeScreen() {
             <View style={styles.latestCard}>
               <View style={styles.latestHeader}>
                 <View>
-                  <Text style={styles.latestRoutineName}>{latestSession.routine_name || 'Treino Concluído'}</Text>
-                  <Text style={styles.latestDate}>{formatDate(latestSession.start_time)}</Text>
+                  <Text style={styles.latestRoutineName}>
+                    {latestSession.routine_name || 'Treino Concluído'}
+                  </Text>
+                  <Text style={styles.latestDate}>
+                    {formatDate(latestSession.start_time)}
+                  </Text>
                 </View>
 
                 {latestSession.routine_id && (
                   <TouchableOpacity
                     style={styles.repeatBtn}
-                    onPress={() => router.push(`/workout/${latestSession.routine_id}`)}
+                    onPress={() =>
+                      router.push(`/workout/${latestSession.routine_id}`)
+                    }
                   >
                     <Ionicons name="play" size={14} color="#000000" />
                     <Text style={styles.repeatBtnText}>Repetir</Text>
@@ -170,13 +236,19 @@ export default function DashboardHomeScreen() {
                 <View style={styles.metricItem}>
                   <Text style={styles.metricLabel}>DURAÇÃO</Text>
                   <Text style={styles.metricValue}>
-                    {calculateDurationMinutes(latestSession.start_time, latestSession.end_time)} min
+                    {calculateDurationMinutes(
+                      latestSession.start_time,
+                      latestSession.end_time
+                    )}{' '}
+                    min
                   </Text>
                 </View>
 
                 <View style={styles.metricItem}>
                   <Text style={styles.metricLabel}>VOLUME TOTAL</Text>
-                  <Text style={styles.metricValue}>{calculateSessionVolume(latestSession)} kg</Text>
+                  <Text style={styles.metricValue}>
+                    {calculateSessionVolume(latestSession)} {weightUnit}
+                  </Text>
                 </View>
 
                 <View style={styles.metricItem}>
@@ -200,9 +272,14 @@ export default function DashboardHomeScreen() {
           </View>
 
           {routines.length === 0 ? (
-            <TouchableOpacity style={styles.createRoutinePrompt} onPress={() => router.push('/create-routine')}>
+            <TouchableOpacity
+              style={styles.createRoutinePrompt}
+              onPress={() => router.push('/create-routine')}
+            >
               <Ionicons name="add-circle-outline" size={32} color="#00ff00" />
-              <Text style={styles.createPromptText}>Cadastrar Minha Primeira Rotina</Text>
+              <Text style={styles.createPromptText}>
+                Cadastrar Minha Primeira Rotina
+              </Text>
             </TouchableOpacity>
           ) : (
             routines.map((item) => (
@@ -214,7 +291,9 @@ export default function DashboardHomeScreen() {
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.routineStartName}>{item.name}</Text>
-                  <Text style={styles.routineStartCount}>{item.exercises.length} exercícios vinculados</Text>
+                  <Text style={styles.routineStartCount}>
+                    {item.exercises.length} exercícios vinculados
+                  </Text>
                 </View>
 
                 <View style={styles.playIconBox}>
@@ -231,55 +310,181 @@ export default function DashboardHomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0E14' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
-  greetingText: { color: '#64748B', fontSize: 10, fontWeight: 'bold', letterSpacing: 1 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 16,
+    backgroundColor: '#121824',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
+  greetingText: {
+    color: '#64748B',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
   brandTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: 'bold' },
   brandAccent: { color: '#00ff00' },
   headerActions: { flexDirection: 'row', gap: 6 },
-  iconBtn: { backgroundColor: '#1E293B', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: '#334155' },
-  iconBtnActive: { backgroundColor: '#1E293B', padding: 8, borderRadius: 10, borderWidth: 1, borderColor: '#00ff00' },
+  iconBtn: {
+    backgroundColor: '#1E293B',
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  iconBtnActive: {
+    backgroundColor: '#1E293B',
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#00ff00',
+  },
 
   content: { padding: 20, paddingBottom: 40 },
 
-  widgetCard: { backgroundColor: '#121824', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#1E293B', marginBottom: 20 },
-  widgetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  widgetTitle: { color: '#64748B', fontSize: 11, fontWeight: 'bold', letterSpacing: 0.5 },
+  widgetCard: {
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginBottom: 20,
+  },
+  widgetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  widgetTitle: {
+    color: '#64748B',
+    fontSize: 11,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
+  },
   widgetHighlight: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' },
-  progressTrack: { height: 6, backgroundColor: '#1E293B', borderRadius: 3, overflow: 'hidden', marginBottom: 16 },
+  progressTrack: {
+    height: 6,
+    backgroundColor: '#1E293B',
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginBottom: 16,
+  },
   progressBar: { height: '100%', backgroundColor: '#00ff00', borderRadius: 3 },
-  weekDaysRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  weekDaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   dayCol: { alignItems: 'center', gap: 6 },
-  dayDot: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#1E293B', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#334155' },
+  dayDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#1E293B',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
   dayDotActive: { backgroundColor: '#00ff00', borderColor: '#00ff00' },
   dayLabelText: { color: '#64748B', fontSize: 11, fontWeight: 'bold' },
   dayLabelTextActive: { color: '#00ff00' },
 
-  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 12,
+  },
   sectionTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
   seeAllText: { color: '#00ff00', fontSize: 13, fontWeight: 'bold' },
 
-  latestCard: { backgroundColor: '#121824', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#1E293B', marginBottom: 20 },
-  latestHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  latestCard: {
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginBottom: 20,
+  },
+  latestHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   latestRoutineName: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
   latestDate: { color: '#64748B', fontSize: 12, marginTop: 2 },
-  repeatBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#00ff00', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
+  repeatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#00ff00',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
   repeatBtnText: { color: '#000000', fontWeight: 'bold', fontSize: 12 },
   divider: { height: 1, backgroundColor: '#1E293B', marginVertical: 12 },
   metricsRow: { flexDirection: 'row', justifyContent: 'space-around' },
   metricItem: { alignItems: 'center' },
-  metricLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', marginBottom: 2 },
+  metricLabel: {
+    color: '#64748B',
+    fontSize: 10,
+    fontWeight: 'bold',
+    marginBottom: 2,
+  },
   metricValue: { color: '#00ff00', fontSize: 15, fontWeight: 'bold' },
 
-  emptyCard: { backgroundColor: '#121824', borderRadius: 12, padding: 20, alignItems: 'center', borderWidth: 1, borderColor: '#1E293B', marginBottom: 20 },
+  emptyCard: {
+    backgroundColor: '#121824',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginBottom: 20,
+  },
   emptyText: { color: '#64748B', textAlign: 'center', fontSize: 13 },
 
-  routineStartCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#121824', borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#1E293B' },
+  routineStartCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#121824',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
   routineStartName: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' },
   routineStartCount: { color: '#64748B', fontSize: 12, marginTop: 2 },
-  playIconBox: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#00ff00', justifyContent: 'center', alignItems: 'center' },
+  playIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#00ff00',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
-  createRoutinePrompt: { backgroundColor: '#121824', borderRadius: 12, padding: 24, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#1E293B', borderStyle: 'dashed' },
+  createRoutinePrompt: {
+    backgroundColor: '#121824',
+    borderRadius: 12,
+    padding: 24,
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    borderStyle: 'dashed',
+  },
   createPromptText: { color: '#00ff00', fontSize: 14, fontWeight: 'bold' },
 
-  loader: { flex: 1, justifyContent: 'center', alignItems: 'center' }
+  loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });
