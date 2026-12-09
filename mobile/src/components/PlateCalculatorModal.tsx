@@ -9,6 +9,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { settingsService, WeightUnit } from '../services/settingsService';
 
 interface PlateCalculatorModalProps {
   visible: boolean;
@@ -27,23 +28,46 @@ interface PlateSpec {
   width: number;
 }
 
-const ALL_PLATES: PlateSpec[] = [
-  { weight: 25, label: '25', color: '#EF4444', textColor: '#FFFFFF', height: 96, width: 18 },
-  { weight: 20, label: '20', color: '#3B82F6', textColor: '#FFFFFF', height: 90, width: 17 },
-  { weight: 15, label: '15', color: '#EAB308', textColor: '#000000', height: 80, width: 16 },
-  { weight: 10, label: '10', color: '#22C55E', textColor: '#000000', height: 70, width: 15 },
-  { weight: 5, label: '5', color: '#E2E8F0', textColor: '#000000', height: 58, width: 14 },
-  { weight: 2.5, label: '2.5', color: '#94A3B8', textColor: '#000000', height: 48, width: 14 },
-  { weight: 1.25, label: '1.25', color: '#38BDF8', textColor: '#000000', height: 40, width: 14 },
-];
+const PLATES_BY_UNIT: Record<WeightUnit, PlateSpec[]> = {
+  kg: [
+    { weight: 25, label: '25', color: '#EF4444', textColor: '#FFFFFF', height: 96, width: 18 },
+    { weight: 20, label: '20', color: '#3B82F6', textColor: '#FFFFFF', height: 90, width: 17 },
+    { weight: 15, label: '15', color: '#EAB308', textColor: '#000000', height: 80, width: 16 },
+    { weight: 10, label: '10', color: '#22C55E', textColor: '#000000', height: 70, width: 15 },
+    { weight: 5, label: '5', color: '#E2E8F0', textColor: '#000000', height: 58, width: 14 },
+    { weight: 2.5, label: '2.5', color: '#94A3B8', textColor: '#000000', height: 48, width: 14 },
+    { weight: 1.25, label: '1.25', color: '#38BDF8', textColor: '#000000', height: 40, width: 14 },
+  ],
+  lb: [
+    { weight: 45, label: '45', color: '#3B82F6', textColor: '#FFFFFF', height: 96, width: 18 },
+    { weight: 35, label: '35', color: '#EAB308', textColor: '#000000', height: 86, width: 17 },
+    { weight: 25, label: '25', color: '#22C55E', textColor: '#000000', height: 76, width: 16 },
+    { weight: 10, label: '10', color: '#E2E8F0', textColor: '#000000', height: 64, width: 15 },
+    { weight: 5, label: '5', color: '#EF4444', textColor: '#FFFFFF', height: 52, width: 14 },
+    { weight: 2.5, label: '2.5', color: '#94A3B8', textColor: '#000000', height: 42, width: 14 },
+  ],
+};
 
-const BAR_PRESETS = [
-  { label: '20 kg (Olímpica)', weight: 20 },
-  { label: '15 kg (Técnica)', weight: 15 },
-  { label: '12 kg (Reta)', weight: 12 },
-  { label: '10 kg (Barra W)', weight: 10 },
-  { label: '0 kg (Sem barra)', weight: 0 },
-];
+const BAR_PRESETS_BY_UNIT: Record<WeightUnit, { label: string; weight: number }[]> = {
+  kg: [
+    { label: '20 kg (Olímpica)', weight: 20 },
+    { label: '15 kg (Técnica)', weight: 15 },
+    { label: '12 kg (Reta)', weight: 12 },
+    { label: '10 kg (Barra W)', weight: 10 },
+    { label: '0 kg (Sem barra)', weight: 0 },
+  ],
+  lb: [
+    { label: '45 lb (Olímpica)', weight: 45 },
+    { label: '35 lb (Técnica)', weight: 35 },
+    { label: '25 lb (Barra W)', weight: 25 },
+    { label: '0 lb (Sem barra)', weight: 0 },
+  ],
+};
+
+const STEP_DELTAS_BY_UNIT: Record<WeightUnit, [number, number]> = {
+  kg: [2.5, 5],
+  lb: [5, 10],
+};
 
 export function PlateCalculatorModal({
   visible,
@@ -52,23 +76,49 @@ export function PlateCalculatorModal({
   exerciseName,
   onApplyWeight,
 }: PlateCalculatorModalProps) {
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [targetInput, setTargetInput] = useState('60');
   const [barWeight, setBarWeight] = useState<number>(20);
-  const [enabledPlates, setEnabledPlates] = useState<number[]>([
-    25, 20, 15, 10, 5, 2.5, 1.25,
-  ]);
+  const [enabledPlatesByUnit, setEnabledPlatesByUnit] = useState<
+    Record<WeightUnit, number[]>
+  >({
+    kg: [25, 20, 15, 10, 5, 2.5, 1.25],
+    lb: [45, 35, 25, 10, 5, 2.5],
+  });
 
   useEffect(() => {
     if (!visible) return;
+
+    const currentUnit = settingsService.getSettings().weightUnit;
+    setWeightUnit(currentUnit);
+
+    const defaultTarget = currentUnit === 'lb' ? 135 : 60;
     const startVal =
-      initialTargetWeight && initialTargetWeight > 0 ? initialTargetWeight : 60;
+      initialTargetWeight && initialTargetWeight > 0
+        ? initialTargetWeight
+        : defaultTarget;
+
     setTargetInput(String(startVal));
-    if (startVal > 0 && startVal < 20) {
-      setBarWeight(startVal >= 10 ? 10 : 0);
+
+    if (currentUnit === 'lb') {
+      if (startVal > 0 && startVal < 45) {
+        setBarWeight(startVal >= 25 ? 25 : 0);
+      } else {
+        setBarWeight(45);
+      }
     } else {
-      setBarWeight(20);
+      if (startVal > 0 && startVal < 20) {
+        setBarWeight(startVal >= 10 ? 10 : 0);
+      } else {
+        setBarWeight(20);
+      }
     }
   }, [visible, initialTargetWeight]);
+
+  const allPlates = PLATES_BY_UNIT[weightUnit];
+  const barPresets = BAR_PRESETS_BY_UNIT[weightUnit];
+  const [smallStep, largeStep] = STEP_DELTAS_BY_UNIT[weightUnit];
+  const enabledPlates = enabledPlatesByUnit[weightUnit];
 
   const parsedTarget = useMemo(() => {
     const val = parseFloat(targetInput.replace(',', '.'));
@@ -81,15 +131,19 @@ export function PlateCalculatorModal({
   };
 
   const togglePlateAvailability = (weight: number) => {
-    setEnabledPlates((prev) =>
-      prev.includes(weight) ? prev.filter((w) => w !== weight) : [...prev, weight]
-    );
+    setEnabledPlatesByUnit((prev) => {
+      const currentList = prev[weightUnit];
+      const nextList = currentList.includes(weight)
+        ? currentList.filter((w) => w !== weight)
+        : [...currentList, weight];
+      return { ...prev, [weightUnit]: nextList };
+    });
   };
 
   const calculation = useMemo(() => {
-    const available = ALL_PLATES.filter((p) => enabledPlates.includes(p.weight)).sort(
-      (a, b) => b.weight - a.weight
-    );
+    const available = allPlates
+      .filter((p) => enabledPlates.includes(p.weight))
+      .sort((a, b) => b.weight - a.weight);
 
     if (parsedTarget <= barWeight) {
       return {
@@ -132,7 +186,7 @@ export function PlateCalculatorModal({
       remainderTotal,
       belowBar: false,
     };
-  }, [parsedTarget, barWeight, enabledPlates]);
+  }, [parsedTarget, barWeight, enabledPlates, allPlates]);
 
   const handleConfirmApply = () => {
     if (onApplyWeight && calculation.achievedTotal > 0) {
@@ -169,20 +223,22 @@ export function PlateCalculatorModal({
 
           <ScrollView showsVerticalScrollIndicator={false}>
             {/* Controle de Carga Total Alvo */}
-            <Text style={styles.sectionLabel}>CARGA TOTAL ALVO (KG)</Text>
+            <Text style={styles.sectionLabel}>
+              CARGA TOTAL ALVO ({weightUnit.toUpperCase()})
+            </Text>
             <View style={styles.targetRow}>
               <TouchableOpacity
                 style={styles.stepBtn}
-                onPress={() => adjustTarget(-5)}
+                onPress={() => adjustTarget(-largeStep)}
               >
-                <Text style={styles.stepBtnText}>-5</Text>
+                <Text style={styles.stepBtnText}>-{largeStep}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.stepBtn}
-                onPress={() => adjustTarget(-2.5)}
+                onPress={() => adjustTarget(-smallStep)}
               >
-                <Text style={styles.stepBtnText}>-2.5</Text>
+                <Text style={styles.stepBtnText}>-{smallStep}</Text>
               </TouchableOpacity>
 
               <TextInput
@@ -195,16 +251,16 @@ export function PlateCalculatorModal({
 
               <TouchableOpacity
                 style={styles.stepBtn}
-                onPress={() => adjustTarget(2.5)}
+                onPress={() => adjustTarget(smallStep)}
               >
-                <Text style={styles.stepBtnText}>+2.5</Text>
+                <Text style={styles.stepBtnText}>+{smallStep}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.stepBtn}
-                onPress={() => adjustTarget(5)}
+                onPress={() => adjustTarget(largeStep)}
               >
-                <Text style={styles.stepBtnText}>+5</Text>
+                <Text style={styles.stepBtnText}>+{largeStep}</Text>
               </TouchableOpacity>
             </View>
 
@@ -215,7 +271,7 @@ export function PlateCalculatorModal({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.barScroll}
             >
-              {BAR_PRESETS.map((preset) => {
+              {barPresets.map((preset) => {
                 const active = barWeight === preset.weight;
                 return (
                   <TouchableOpacity
@@ -241,7 +297,7 @@ export function PlateCalculatorModal({
               <View style={styles.visualHeaderRow}>
                 <Text style={styles.visualTitle}>MONTAGEM EM CADA LADO</Text>
                 <Text style={styles.perSideBadge}>
-                  {calculation.weightPerSide} kg / lado
+                  {calculation.weightPerSide} {weightUnit} / lado
                 </Text>
               </View>
 
@@ -254,7 +310,7 @@ export function PlateCalculatorModal({
                 {calculation.perSidePlates.length === 0 ? (
                   <Text style={styles.emptyPlatesText}>
                     {calculation.belowBar
-                      ? `Carga menor que a barra (${barWeight} kg)`
+                      ? `Carga menor que a barra (${barWeight} ${weightUnit})`
                       : 'Apenas a barra (sem anilhas)'}
                   </Text>
                 ) : (
@@ -295,7 +351,7 @@ export function PlateCalculatorModal({
                   {calculation.groupedSummary.map((item) => (
                     <View key={item.weight} style={styles.summaryPill}>
                       <Text style={styles.summaryPillText}>
-                        {item.count}× {item.weight} kg
+                        {item.count}× {item.weight} {weightUnit}
                       </Text>
                     </View>
                   ))}
@@ -304,16 +360,18 @@ export function PlateCalculatorModal({
 
               {calculation.remainderTotal > 0 && !calculation.belowBar && (
                 <Text style={styles.warningText}>
-                  Carga atingida: {calculation.achievedTotal} kg (diferença de{' '}
-                  {calculation.remainderTotal} kg com as anilhas selecionadas)
+                  Carga atingida: {calculation.achievedTotal} {weightUnit} (diferença de{' '}
+                  {calculation.remainderTotal} {weightUnit} com as anilhas selecionadas)
                 </Text>
               )}
             </View>
 
             {/* Filtro de Anilhas Disponíveis na Academia */}
-            <Text style={styles.sectionLabel}>ANILHAS DISPONÍVEIS (TOQUE PARA ATIVAR/DESATIVAR)</Text>
+            <Text style={styles.sectionLabel}>
+              ANILHAS DISPONÍVEIS (TOQUE PARA ATIVAR/DESATIVAR)
+            </Text>
             <View style={styles.platesFilterWrap}>
-              {ALL_PLATES.map((plate) => {
+              {allPlates.map((plate) => {
                 const enabled = enabledPlates.includes(plate.weight);
                 return (
                   <TouchableOpacity
@@ -336,7 +394,7 @@ export function PlateCalculatorModal({
                         enabled && styles.plateToggleTextActive,
                       ]}
                     >
-                      {plate.weight} kg
+                      {plate.weight} {weightUnit}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -348,7 +406,7 @@ export function PlateCalculatorModal({
             <TouchableOpacity style={styles.applyBtn} onPress={handleConfirmApply}>
               <Ionicons name="checkmark-circle" size={20} color="#000000" />
               <Text style={styles.applyBtnText}>
-                Aplicar {calculation.achievedTotal} kg na Série
+                Aplicar {calculation.achievedTotal} {weightUnit} na Série
               </Text>
             </TouchableOpacity>
           ) : (
