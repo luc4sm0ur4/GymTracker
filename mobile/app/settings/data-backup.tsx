@@ -6,23 +6,44 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { localDbService } from '../../src/services/localDbService';
+import { settingsService, DEFAULT_SETTINGS } from '../../src/services/settingsService';
 
 export default function DataBackupScreen() {
   const router = useRouter();
 
-  // 1. Exporta arquivo JSON
+  const readPickedFileContent = async (fileUri: string): Promise<string> => {
+    try {
+      const response = await fetch(fileUri);
+      const text = await response.text();
+      if (text !== undefined && text !== null) {
+        return text;
+      }
+    } catch {
+      // Fallback para FileSystem legacy caso necessário
+    }
+
+    return await FileSystem.readAsStringAsync(fileUri, {
+      encoding: FileSystem.EncodingType.UTF8,
+    });
+  };
+
+  // 1. Exporta arquivo JSON (Banco + Preferências)
   const handleExportBackup = async () => {
     try {
-      const data = localDbService.exportDatabaseJSON();
-      const jsonString = JSON.stringify(data, null, 2);
+      const dbData = localDbService.exportDatabaseJSON();
+      const backupPayload = {
+        ...dbData,
+        settings: settingsService.getSettings(),
+      };
+      const jsonString = JSON.stringify(backupPayload, null, 2);
       const filename = `gymtracker_backup_${new Date().toISOString().split('T')[0]}.json`;
 
       const baseDir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
 
       if (!baseDir) {
         Alert.alert(
-          "Erro de Armazenamento",
-          "Não foi possível acessar a pasta de arquivos do dispositivo."
+          'Erro de Armazenamento',
+          'Não foi possível acessar a pasta de arquivos do dispositivo.'
         );
         return;
       }
@@ -40,76 +61,121 @@ export default function DataBackupScreen() {
           UTI: 'public.json',
         });
       } else {
-        Alert.alert("Backup Criado", `Arquivo salvo em: ${fileUri}`);
+        Alert.alert('Backup Criado', `Arquivo salvo em: ${fileUri}`);
       }
     } catch (error) {
-      console.error("Erro ao exportar backup:", error);
-      Alert.alert("Erro", "Não foi possível gerar o arquivo de backup.");
+      console.error('Erro ao exportar backup:', error);
+      Alert.alert('Erro', 'Não foi possível gerar o arquivo de backup.');
     }
   };
 
-  // 2. Importa arquivo JSON
+  // 2. Importa arquivo JSON (com fallback para backups sem unidades/fórmula de 1RM)
   const handleImportBackup = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: 'application/json',
+        type: ['application/json', 'text/plain', 'application/octet-stream'],
         copyToCacheDirectory: true,
       });
 
       if (result.canceled || !result.assets || result.assets.length === 0) return;
 
       const fileUri = result.assets[0].uri;
-      const content = await FileSystem.readAsStringAsync(fileUri, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-
+      const content = await readPickedFileContent(fileUri);
       const parsedData = JSON.parse(content);
 
       Alert.alert(
-        "Restaurar Backup",
-        "Atenção: A importação irá substituir os exercícios, rotinas e histórico atuais pelos dados do arquivo. Deseja continuar?",
+        'Restaurar Backup',
+        'Atenção: A importação irá substituir os exercícios, rotinas e histórico atuais pelos dados do arquivo. Deseja continuar?',
         [
-          { text: "Cancelar", style: "cancel" },
+          { text: 'Cancelar', style: 'cancel' },
           {
-            text: "Restaurar",
-            style: "destructive",
+            text: 'Restaurar',
+            style: 'destructive',
             onPress: () => {
               const success = localDbService.importDatabaseJSON(parsedData);
               if (success) {
-                Alert.alert("Sucesso! 🎉", "O backup foi restaurado no seu dispositivo.");
+                const rawSettings = parsedData?.settings;
+                if (rawSettings && typeof rawSettings === 'object') {
+                  settingsService.updateSettings({
+                    athleteName:
+                      typeof rawSettings.athleteName === 'string' &&
+                      rawSettings.athleteName.trim()
+                        ? rawSettings.athleteName.trim()
+                        : DEFAULT_SETTINGS.athleteName,
+                    weeklyGoal:
+                      Number.isFinite(Number(rawSettings.weeklyGoal)) &&
+                      Number(rawSettings.weeklyGoal) >= 1
+                        ? Number(rawSettings.weeklyGoal)
+                        : DEFAULT_SETTINGS.weeklyGoal,
+                    defaultRestSeconds:
+                      Number.isFinite(Number(rawSettings.defaultRestSeconds)) &&
+                      Number(rawSettings.defaultRestSeconds) > 0
+                        ? Number(rawSettings.defaultRestSeconds)
+                        : DEFAULT_SETTINGS.defaultRestSeconds,
+                    autoStartRestTimer:
+                      typeof rawSettings.autoStartRestTimer === 'boolean'
+                        ? rawSettings.autoStartRestTimer
+                        : DEFAULT_SETTINGS.autoStartRestTimer,
+                    soundAlertEnabled:
+                      typeof rawSettings.soundAlertEnabled === 'boolean'
+                        ? rawSettings.soundAlertEnabled
+                        : DEFAULT_SETTINGS.soundAlertEnabled,
+                    vibrationAlertEnabled:
+                      typeof rawSettings.vibrationAlertEnabled === 'boolean'
+                        ? rawSettings.vibrationAlertEnabled
+                        : DEFAULT_SETTINGS.vibrationAlertEnabled,
+                    weightUnit: rawSettings.weightUnit === 'lb' ? 'lb' : 'kg',
+                    oneRmFormula:
+                      rawSettings.oneRmFormula === 'brzycki' ||
+                      rawSettings.oneRmFormula === 'lander'
+                        ? rawSettings.oneRmFormula
+                        : 'epley',
+                    language:
+                      typeof rawSettings.language === 'string' &&
+                      rawSettings.language.trim()
+                        ? rawSettings.language.trim()
+                        : DEFAULT_SETTINGS.language,
+                  });
+                }
+
+                Alert.alert('Sucesso! 🎉', 'O backup foi restaurado no seu dispositivo.');
               } else {
-                Alert.alert("Erro", "O arquivo selecionado não contém um formato de backup válido.");
+                Alert.alert(
+                  'Erro',
+                  'O arquivo selecionado não contém um formato de backup válido.'
+                );
               }
-            }
-          }
+            },
+          },
         ]
       );
     } catch (error) {
-      console.error("Erro ao importar backup:", error);
-      Alert.alert("Erro", "Falha ao ler o arquivo de backup selecionado.");
+      console.error('Erro ao importar backup:', error);
+      Alert.alert('Erro', 'Falha ao ler o arquivo de backup selecionado.');
     }
   };
 
   // 3. Redefinir Tudo
   const handleResetAll = () => {
     Alert.alert(
-      "Redefinir Tudo",
-      "Tem certeza que deseja apagar TODOS os exercícios, treinos e históricos do aplicativo? Esta ação não pode ser desfeita.",
+      'Redefinir Tudo',
+      'Tem certeza que deseja apagar TODOS os exercícios, treinos e históricos do aplicativo? Esta ação não pode ser desfeita.',
       [
-        { text: "Cancelar", style: "cancel" },
+        { text: 'Cancelar', style: 'cancel' },
         {
-          text: "Apagar Todos os Dados",
-          style: "destructive",
+          text: 'Apagar Todos os Dados',
+          style: 'destructive',
           onPress: () => {
             const success = localDbService.resetDatabaseData();
+            settingsService.resetSettings();
             if (success) {
-              Alert.alert("Banco Limpo", "Todos os dados foram excluídos.");
+              Alert.alert('Banco Limpo', 'Todos os dados foram excluídos.');
               router.replace('/');
             } else {
-              Alert.alert("Erro", "Falha ao resetar os dados.");
+              Alert.alert('Erro', 'Falha ao resetar os dados.');
             }
-          }
-        }
+          },
+        },
       ]
     );
   };
@@ -155,7 +221,12 @@ export default function DataBackupScreen() {
           <TouchableOpacity
             style={styles.rowItem}
             activeOpacity={0.7}
-            onPress={() => Alert.alert("Em Breve", "A importação direta de outros apps estará disponível nas próximas versões.")}
+            onPress={() =>
+              Alert.alert(
+                'Em Breve',
+                'A importação direta de outros apps estará disponível nas próximas versões.'
+              )
+            }
           >
             <View style={[styles.iconBox, { backgroundColor: '#06B6D4' }]}>
               <Ionicons name="download-outline" size={18} color="#FFFFFF" />
@@ -184,22 +255,54 @@ export default function DataBackupScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0E14' },
-  backHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 56, paddingHorizontal: 16, paddingBottom: 10 },
+  backHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingTop: 56,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
   backHeaderText: { color: '#00ff00', fontSize: 16, fontWeight: 'bold' },
 
   content: { padding: 16, paddingBottom: 40 },
   pageTitle: { fontSize: 28, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 20 },
 
-  sectionLabel: { color: '#94A3B8', fontSize: 12, fontWeight: 'bold', marginBottom: 8, marginTop: 10 },
+  sectionLabel: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginBottom: 8,
+    marginTop: 10,
+  },
 
-  groupCard: { backgroundColor: '#121824', borderRadius: 14, borderWidth: 1, borderColor: '#1E293B', marginBottom: 20, overflow: 'hidden' },
+  groupCard: {
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginBottom: 20,
+    overflow: 'hidden',
+  },
   rowItem: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
-  iconBox: { width: 34, height: 34, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   rowTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', flex: 1 },
   rowSub: { color: '#64748B', fontSize: 11, marginTop: 2 },
 
   divider: { height: 1, backgroundColor: '#1E293B', marginLeft: 62 },
 
-  resetCard: { backgroundColor: '#121824', borderRadius: 14, borderWidth: 1, borderColor: '#1E293B', marginTop: 10 },
-  resetText: { color: '#EF4444', fontSize: 15, fontWeight: 'bold', flex: 1 }
+  resetCard: {
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginTop: 10,
+  },
+  resetText: { color: '#EF4444', fontSize: 15, fontWeight: 'bold', flex: 1 },
 });

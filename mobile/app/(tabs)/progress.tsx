@@ -10,9 +10,14 @@ import {
   TextInput,
   FlatList,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService } from '../../src/services/localDbService';
+import {
+  settingsService,
+  WeightUnit,
+  OneRmFormula,
+} from '../../src/services/settingsService';
 import { ProgressChart, ChartDataPoint } from '../../src/components/ProgressChart';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
 
@@ -53,7 +58,11 @@ const formatDateStrings = (raw: string) => {
 };
 
 export default function ProgressTabScreen() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
+  const [oneRmFormula, setOneRmFormula] = useState<OneRmFormula>('epley');
+
   const [availableExercises, setAvailableExercises] = useState<ProgressExerciseOption[]>([]);
   const [selectedExercise, setSelectedExercise] = useState<ProgressExerciseOption | null>(
     null
@@ -66,63 +75,69 @@ export default function ProgressTabScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
 
-  const loadHistoryForExercise = useCallback((exerciseId: number) => {
-    try {
-      const rawHistory: any[] =
-        typeof (localDbService as any).getExerciseProgressHistory === 'function'
-          ? (localDbService as any).getExerciseProgressHistory(exerciseId)
-          : [];
+  const loadHistoryForExercise = useCallback(
+    (exerciseId: number, unit: WeightUnit, formula: OneRmFormula) => {
+      try {
+        const rawHistory: any[] =
+          typeof (localDbService as any).getExerciseProgressHistory === 'function'
+            ? (localDbService as any).getExerciseProgressHistory(exerciseId)
+            : [];
 
-      const normalized: NormalizedHistoryEntry[] = rawHistory.map((item, idx) => {
-        const rawDate = String(item.date ?? item.start_time ?? item.created_at ?? '');
-        const { formattedDate, shortDate } = formatDateStrings(rawDate);
+        const normalized: NormalizedHistoryEntry[] = rawHistory.map((item, idx) => {
+          const rawDate = String(item.date ?? item.start_time ?? item.created_at ?? '');
+          const { formattedDate, shortDate } = formatDateStrings(rawDate);
 
-        const maxWeight =
-          Number(item.max_weight ?? item.maxWeight ?? item.weight_kg ?? 0) || 0;
-        const bestReps = Number(item.best_reps ?? item.reps_completed ?? 0) || 0;
+          const rawMaxWeightKg =
+            Number(item.max_weight ?? item.maxWeight ?? item.weight_kg ?? 0) || 0;
+          const bestReps = Number(item.best_reps ?? item.reps_completed ?? 0) || 0;
+          const rawTotalVolumeKg =
+            Number(item.total_volume ?? item.totalVolume ?? 0) || 0;
 
-        const computed1RM =
-          bestReps > 1
-            ? Math.round(maxWeight * (1 + bestReps / 30) * 10) / 10
-            : maxWeight;
+          const maxWeight = settingsService.toDisplayWeight(rawMaxWeightKg, unit);
+          const totalVolume = settingsService.toDisplayWeight(rawTotalVolumeKg, unit);
 
-        const estimated1RM =
-          Math.round(
-            Number(item.estimated_1rm ?? item.estimated1RM ?? computed1RM) * 10
-          ) / 10;
+          const estimated1RM =
+            bestReps > 0
+              ? settingsService.calculateEstimated1RM(maxWeight, bestReps, formula)
+              : settingsService.toDisplayWeight(
+                  Number(item.estimated_1rm ?? item.estimated1RM ?? rawMaxWeightKg) || 0,
+                  unit
+                );
 
-        const totalVolume =
-          Math.round(Number(item.total_volume ?? item.totalVolume ?? 0) * 10) / 10;
+          const setsCount = Number(item.sets_count ?? item.setsCount ?? 0) || 0;
+          const bestSetLabel =
+            bestReps > 0
+              ? `${maxWeight} ${unit} × ${bestReps}`
+              : `${maxWeight} ${unit}`;
 
-        const setsCount = Number(item.sets_count ?? item.setsCount ?? 0) || 0;
-        const bestSetLabel =
-          item.best_set_label ??
-          (bestReps > 0
-            ? `${maxWeight} kg × ${bestReps}`
-            : `${maxWeight} kg`);
+          return {
+            sessionId: Number(item.session_id ?? item.id ?? idx + 1),
+            rawDate,
+            formattedDate,
+            shortDate,
+            maxWeight,
+            estimated1RM,
+            totalVolume,
+            bestSetLabel,
+            setsCount,
+          };
+        });
 
-        return {
-          sessionId: Number(item.session_id ?? item.id ?? idx + 1),
-          rawDate,
-          formattedDate,
-          shortDate,
-          maxWeight,
-          estimated1RM,
-          totalVolume,
-          bestSetLabel,
-          setsCount,
-        };
-      });
-
-      setHistory(normalized);
-    } catch (error) {
-      console.error('Erro ao carregar histórico do exercício:', error);
-      setHistory([]);
-    }
-  }, []);
+        setHistory(normalized);
+      } catch (error) {
+        console.error('Erro ao carregar histórico do exercício:', error);
+        setHistory([]);
+      }
+    },
+    []
+  );
 
   const loadProgressOverview = useCallback(() => {
     try {
+      const prefs = settingsService.getSettings();
+      setWeightUnit(prefs.weightUnit);
+      setOneRmFormula(prefs.oneRmFormula);
+
       let options: ProgressExerciseOption[] = [];
 
       if (typeof (localDbService as any).getExercisesForProgress === 'function') {
@@ -153,7 +168,7 @@ export default function ProgressTabScreen() {
         const target = stillExists || options[0];
         selectedExerciseIdRef.current = target.exercise_id;
         setSelectedExercise(target);
-        loadHistoryForExercise(target.exercise_id);
+        loadHistoryForExercise(target.exercise_id, prefs.weightUnit, prefs.oneRmFormula);
       } else {
         selectedExerciseIdRef.current = null;
         setSelectedExercise(null);
@@ -175,7 +190,7 @@ export default function ProgressTabScreen() {
   const handleSelectExercise = (option: ProgressExerciseOption) => {
     selectedExerciseIdRef.current = option.exercise_id;
     setSelectedExercise(option);
-    loadHistoryForExercise(option.exercise_id);
+    loadHistoryForExercise(option.exercise_id, weightUnit, oneRmFormula);
     setPickerVisible(false);
     setPickerSearch('');
   };
@@ -225,14 +240,19 @@ export default function ProgressTabScreen() {
   }, [history, selectedMetric]);
 
   const metricConfig = useMemo(() => {
+    const formulaLabel = settingsService.getOneRmFormulaLabel(oneRmFormula);
     if (selectedMetric === 'estimated_1rm') {
-      return { title: '1RM Estimado (Epley)', color: '#38BDF8', unit: 'kg' };
+      return {
+        title: `1RM Estimado (${formulaLabel})`,
+        color: '#38BDF8',
+        unit: weightUnit,
+      };
     }
     if (selectedMetric === 'total_volume') {
-      return { title: 'Volume Total da Sessão', color: '#A855F7', unit: 'kg' };
+      return { title: 'Volume Total da Sessão', color: '#A855F7', unit: weightUnit };
     }
-    return { title: 'Carga Máxima', color: '#00ff00', unit: 'kg' };
-  }, [selectedMetric]);
+    return { title: 'Carga Máxima', color: '#00ff00', unit: weightUnit };
+  }, [selectedMetric, weightUnit, oneRmFormula]);
 
   const filteredPickerExercises = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -252,6 +272,11 @@ export default function ProgressTabScreen() {
     );
   }
 
+  const formattedMaxVolume =
+    kpis.bestVolume >= 1000
+      ? `${(kpis.bestVolume / 1000).toFixed(1)}${weightUnit === 'kg' ? 't' : 'klb'}`
+      : `${kpis.bestVolume}${weightUnit}`;
+
   return (
     <View style={styles.container}>
       {/* Cabeçalho */}
@@ -268,6 +293,13 @@ export default function ProgressTabScreen() {
             </Text>
           </View>
         </View>
+
+        <TouchableOpacity
+          style={styles.settingsBtn}
+          onPress={() => router.push('/settings')}
+        >
+          <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
       </View>
 
       {availableExercises.length === 0 ? (
@@ -353,17 +385,19 @@ export default function ProgressTabScreen() {
                 <Text style={styles.kpiLabel}>PR MÁXIMO</Text>
               </View>
               <Text style={[styles.kpiValue, { color: '#FFD700' }]}>
-                {kpis.prWeight} kg
+                {kpis.prWeight} {weightUnit}
               </Text>
             </View>
 
             <View style={styles.kpiCard}>
               <View style={styles.kpiTop}>
                 <Ionicons name="flash" size={13} color="#38BDF8" />
-                <Text style={styles.kpiLabel}>1RM EST.</Text>
+                <Text style={styles.kpiLabel}>
+                  1RM ({settingsService.getOneRmFormulaLabel(oneRmFormula).toUpperCase()})
+                </Text>
               </View>
               <Text style={[styles.kpiValue, { color: '#38BDF8' }]}>
-                {kpis.best1RM} kg
+                {kpis.best1RM} {weightUnit}
               </Text>
             </View>
 
@@ -373,9 +407,7 @@ export default function ProgressTabScreen() {
                 <Text style={styles.kpiLabel}>VOL. MÁX</Text>
               </View>
               <Text style={[styles.kpiValue, { color: '#A855F7' }]}>
-                {kpis.bestVolume >= 1000
-                  ? `${(kpis.bestVolume / 1000).toFixed(1)}t`
-                  : `${kpis.bestVolume}kg`}
+                {formattedMaxVolume}
               </Text>
             </View>
           </View>
@@ -479,7 +511,8 @@ export default function ProgressTabScreen() {
                     )}
                   </View>
                   <Text style={styles.historySubText}>
-                    1RM est.: {item.estimated1RM} kg • Volume: {item.totalVolume} kg
+                    1RM est.: {item.estimated1RM} {weightUnit} • Volume: {item.totalVolume}{' '}
+                    {weightUnit}
                   </Text>
                 </View>
               </View>
@@ -581,6 +614,13 @@ const styles = StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerTitle: { fontSize: 19, fontWeight: 'bold', color: '#FFFFFF' },
   headerSubtitle: { fontSize: 12, color: '#64748B', marginTop: 1 },
+  settingsBtn: {
+    backgroundColor: '#1E293B',
+    padding: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
 
   content: { padding: 16, paddingBottom: 40 },
 
