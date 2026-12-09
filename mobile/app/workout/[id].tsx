@@ -11,7 +11,7 @@ import {
   Vibration,
   Modal,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import {
@@ -21,6 +21,7 @@ import {
   ExerciseLog,
   Exercise,
 } from '../../src/services/localDbService';
+import { settingsService, WeightUnit } from '../../src/services/settingsService';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { PlateCalculatorModal } from '../../src/components/PlateCalculatorModal';
@@ -36,8 +37,12 @@ export default function WorkoutSessionScreen() {
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [loading, setLoading] = useState(true);
   const [startTime] = useState<string>(new Date().toISOString());
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(
+    () => settingsService.getSettings().weightUnit
+  );
+  const activeUnitRef = useRef<WeightUnit>(weightUnit);
 
-  // RECORDES PESSOAIS (PRs): { [exercise_id]: carga_maxima }
+  // RECORDES PESSOAIS (PRs): { [exercise_id]: carga_maxima_em_kg }
   const [exercisePRs, setExercisePRs] = useState<{ [key: number]: number }>({});
 
   // HISTÓRICO DA ÚLTIMA SESSÃO POR EXERCÍCIO: { [exercise_id]: ExerciseLog[] }
@@ -73,6 +78,41 @@ export default function WorkoutSessionScreen() {
   // Estrutura dos logs do treino
   const [sessionLogs, setSessionLogs] = useState<{ [key: number]: any[] }>({});
 
+  // Sincroniza unidade de carga caso o usuário altere nas Configurações durante o treino
+  useFocusEffect(
+    useCallback(() => {
+      const latestUnit = settingsService.getSettings().weightUnit;
+      const previousUnit = activeUnitRef.current;
+
+      if (latestUnit !== previousUnit) {
+        setSessionLogs((prevLogs) => {
+          const converted: { [key: number]: any[] } = {};
+          for (const [exId, sets] of Object.entries(prevLogs)) {
+            converted[Number(exId)] = sets.map((s) => {
+              const numericVal = parseFloat(
+                String(s.weight_kg ?? '0').replace(',', '.')
+              );
+              if (!Number.isFinite(numericVal) || numericVal <= 0) {
+                return s;
+              }
+              const inKg = settingsService.fromDisplayWeight(
+                numericVal,
+                previousUnit
+              );
+              const inNewUnit = settingsService.toDisplayWeight(inKg, latestUnit);
+              return { ...s, weight_kg: String(inNewUnit) };
+            });
+          }
+          return converted;
+        });
+
+        activeUnitRef.current = latestUnit;
+      }
+
+      setWeightUnit(latestUnit);
+    }, [])
+  );
+
   // Cronômetro Geral
   useEffect(() => {
     const timer = setInterval(() => {
@@ -93,9 +133,16 @@ export default function WorkoutSessionScreen() {
   };
 
   const playBeepSound = async () => {
+    if (!settingsService.getSettings().soundAlertEnabled) return;
     try {
       await setAudioModeAsync({ playsInSilentMode: true });
       const player = createAudioPlayer({ uri: ALERT_SOUND_URL });
+      const subscription = player.addListener('playbackStatusUpdate', (status) => {
+        if (status.didJustFinish) {
+          subscription.remove();
+          player.remove();
+        }
+      });
       player.play();
     } catch (error) {
       console.warn('Erro ao reproduzir bip:', error);
@@ -111,7 +158,9 @@ export default function WorkoutSessionScreen() {
 
     if (restTimeLeft <= 0) {
       playBeepSound();
-      Vibration.vibrate([0, 400, 200, 400]);
+      if (settingsService.getSettings().vibrationAlertEnabled) {
+        Vibration.vibrate([0, 400, 200, 400]);
+      }
 
       setRestTimeLeft(null);
       if (restIntervalRef.current) clearInterval(restIntervalRef.current);
@@ -120,7 +169,9 @@ export default function WorkoutSessionScreen() {
 
     if (restTimeLeft <= 5) {
       playBeepSound();
-      Vibration.vibrate(120);
+      if (settingsService.getSettings().vibrationAlertEnabled) {
+        Vibration.vibrate(120);
+      }
     }
 
     restIntervalRef.current = setInterval(() => {
@@ -133,7 +184,8 @@ export default function WorkoutSessionScreen() {
   }, [restTimeLeft]);
 
   const startRestTimer = (seconds: number) => {
-    const timeToSet = seconds > 0 ? seconds : 60;
+    const fallbackRest = settingsService.getSettings().defaultRestSeconds || 60;
+    const timeToSet = seconds > 0 ? seconds : fallbackRest;
     setRestTimeLeft(timeToSet);
   };
 
@@ -149,6 +201,10 @@ export default function WorkoutSessionScreen() {
   const loadRoutineData = useCallback(() => {
     if (!routineId) return;
     try {
+      const prefs = settingsService.getSettings();
+      activeUnitRef.current = prefs.weightUnit;
+      setWeightUnit(prefs.weightUnit);
+
       const data = localDbService.getRoutineById(routineId);
       if (data) {
         setRoutine(data);
@@ -226,7 +282,7 @@ export default function WorkoutSessionScreen() {
 
   const handleOpenStandalonePlateCalc = () => {
     setPlateCalcTarget(null);
-    setPlateCalcWeight(60);
+    setPlateCalcWeight(weightUnit === 'lb' ? 135 : 60);
     setPlateCalcVisible(true);
   };
 
@@ -238,15 +294,18 @@ export default function WorkoutSessionScreen() {
     const currentWeight =
       parseFloat(String(sets[targetIdx]?.weight_kg ?? '0').replace(',', '.')) || 0;
     const prevLogs = lastPerformances[ex.exercise_id] || [];
-    const fallbackWeight =
-      prevLogs[targetIdx]?.weight_kg || prevLogs[0]?.weight_kg || prOrDefault(ex.exercise_id);
+    const fallbackWeightKg =
+      prevLogs[targetIdx]?.weight_kg ||
+      prevLogs[0]?.weight_kg ||
+      prOrDefault(ex.exercise_id);
+    const fallbackDisplay = settingsService.toDisplayWeight(fallbackWeightKg, weightUnit);
 
     setPlateCalcTarget({
       exerciseId: ex.exercise_id,
       exerciseName: ex.exercise_details.name,
       setIndex: targetIdx,
     });
-    setPlateCalcWeight(currentWeight > 0 ? currentWeight : fallbackWeight);
+    setPlateCalcWeight(currentWeight > 0 ? currentWeight : fallbackDisplay);
     setPlateCalcVisible(true);
   };
 
@@ -280,7 +339,11 @@ export default function WorkoutSessionScreen() {
     setIndex: number,
     prevLog: ExerciseLog
   ) => {
-    const weightStr = String(prevLog.weight_kg);
+    const convertedWeight = settingsService.toDisplayWeight(
+      prevLog.weight_kg,
+      weightUnit
+    );
+    const weightStr = String(convertedWeight);
     const repsStr = String(prevLog.reps_completed);
 
     setSessionLogs((prev) => {
@@ -336,7 +399,7 @@ export default function WorkoutSessionScreen() {
     try {
       const sets = parseInt(editSets, 10) || 3;
       const reps = editReps || '10';
-      const rest = parseInt(editRest, 10) || 60;
+      const rest = parseInt(editRest, 10) || settingsService.getSettings().defaultRestSeconds;
 
       localDbService.updateRoutineExerciseTarget(editingExercise.id, sets, reps, rest);
       setEditingExercise(null);
@@ -355,7 +418,6 @@ export default function WorkoutSessionScreen() {
     });
   };
 
-  // Propaga a carga inserida na série atual para as séries posteriores ainda não concluídas
   const propagateSetWeight = (exerciseId: number, setIndex: number) => {
     setSessionLogs((prev) => {
       const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
@@ -404,7 +466,14 @@ export default function WorkoutSessionScreen() {
       });
 
       if (isNowCompleted) {
-        startRestTimer(defaultRestSeconds);
+        const prefs = settingsService.getSettings();
+        if (prefs.autoStartRestTimer) {
+          const targetRest =
+            defaultRestSeconds && defaultRestSeconds > 0
+              ? defaultRestSeconds
+              : prefs.defaultRestSeconds;
+          startRestTimer(targetRest);
+        }
       }
 
       return { ...prev, [exerciseId]: updated };
@@ -420,13 +489,17 @@ export default function WorkoutSessionScreen() {
       const logsForEx = sessionLogs[ex.exercise_id] || [];
       logsForEx.forEach((log) => {
         if (log.completed) {
-          const normalizedWeight = parseFloat(String(log.weight_kg).replace(',', '.')) || 0;
+          const enteredWeight = parseFloat(String(log.weight_kg).replace(',', '.')) || 0;
+          const normalizedWeightKg = settingsService.fromDisplayWeight(
+            enteredWeight,
+            weightUnit
+          );
           flattenedLogs.push({
             exercise_id: ex.exercise_id,
             exercise_name: ex.exercise_details.name,
             set_number: log.set_number,
             reps_completed: parseInt(log.reps_completed, 10) || 0,
-            weight_kg: normalizedWeight,
+            weight_kg: normalizedWeightKg,
           });
         }
       });
@@ -509,7 +582,19 @@ export default function WorkoutSessionScreen() {
           const isFirst = exIndex === 0;
           const isLast = exIndex === routine.exercises.length - 1;
           const logs = sessionLogs[ex.exercise_id] || [];
-          const prWeight = exercisePRs[ex.exercise_id] || 0;
+          const storedPrKg = exercisePRs[ex.exercise_id] || 0;
+
+          // Verifica se alguma série concluída nesta sessão superou o PR anterior
+          const bestSessionKg = logs.reduce((maxKg, s) => {
+            if (!s.completed) return maxKg;
+            const entered = parseFloat(String(s.weight_kg).replace(',', '.')) || 0;
+            const asKg = settingsService.fromDisplayWeight(entered, weightUnit);
+            return asKg > maxKg ? asKg : maxKg;
+          }, 0);
+
+          const isNewSessionPR = bestSessionKg > storedPrKg && bestSessionKg > 0;
+          const effectivePrKg = isNewSessionPR ? bestSessionKg : storedPrKg;
+          const prDisplay = settingsService.toDisplayWeight(effectivePrKg, weightUnit);
           const prevSessionLogs = lastPerformances[ex.exercise_id] || [];
 
           return (
@@ -538,10 +623,26 @@ export default function WorkoutSessionScreen() {
                       {ex.exercise_details.category} • {ex.rest_time_seconds}s
                     </Text>
 
-                    <View style={styles.prBadge}>
-                      <Ionicons name="trophy" size={11} color="#FFD700" />
-                      <Text style={styles.prBadgeText}>
-                        PR: {prWeight > 0 ? `${prWeight} kg` : '—'}
+                    <View
+                      style={[
+                        styles.prBadge,
+                        isNewSessionPR && styles.prBadgeNew,
+                      ]}
+                    >
+                      <Ionicons
+                        name="trophy"
+                        size={11}
+                        color={isNewSessionPR ? '#00ff00' : '#FFD700'}
+                      />
+                      <Text
+                        style={[
+                          styles.prBadgeText,
+                          isNewSessionPR && { color: '#00ff00' },
+                        ]}
+                      >
+                        {isNewSessionPR
+                          ? `NOVO PR: ${prDisplay} ${weightUnit}`
+                          : `PR: ${prDisplay > 0 ? `${prDisplay} ${weightUnit}` : '—'}`}
                       </Text>
                     </View>
 
@@ -607,7 +708,9 @@ export default function WorkoutSessionScreen() {
               <View style={styles.setsTableHeader}>
                 <Text style={[styles.colLabel, { width: 32 }]}>SÉRIE</Text>
                 <Text style={[styles.colLabel, { width: 76 }]}>ANTERIOR</Text>
-                <Text style={[styles.colLabel, { flex: 1 }]}>KG</Text>
+                <Text style={[styles.colLabel, { flex: 1 }]}>
+                  {weightUnit.toUpperCase()}
+                </Text>
                 <Text style={[styles.colLabel, { flex: 1 }]}>REPS</Text>
                 <Text style={[styles.colLabel, { width: 36, textAlign: 'center' }]}>OK</Text>
               </View>
@@ -618,6 +721,10 @@ export default function WorkoutSessionScreen() {
                   (prevSessionLogs.length > 0
                     ? prevSessionLogs[prevSessionLogs.length - 1]
                     : undefined);
+
+                const prevDisplayWeight = prevSetLog
+                  ? settingsService.toDisplayWeight(prevSetLog.weight_kg, weightUnit)
+                  : 0;
 
                 return (
                   <View
@@ -635,7 +742,7 @@ export default function WorkoutSessionScreen() {
                         }
                       >
                         <Text style={styles.prevBadgeText} numberOfLines={1}>
-                          {prevSetLog.weight_kg}×{prevSetLog.reps_completed}
+                          {prevDisplayWeight}×{prevSetLog.reps_completed}
                         </Text>
                       </TouchableOpacity>
                     ) : (
@@ -673,7 +780,7 @@ export default function WorkoutSessionScreen() {
                         toggleSetCompleted(
                           ex.exercise_id,
                           setIndex,
-                          ex.rest_time_seconds || 60
+                          ex.rest_time_seconds
                         )
                       }
                     >
@@ -889,6 +996,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#334155',
+  },
+  prBadgeNew: {
+    borderColor: '#00ff00',
+    backgroundColor: '#0A290A',
   },
   prBadgeText: { color: '#FFD700', fontSize: 10, fontWeight: 'bold' },
 
