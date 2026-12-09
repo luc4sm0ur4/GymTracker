@@ -38,7 +38,8 @@
       "expo-sharing",
       "expo-audio",
       "expo-asset",
-      "expo-image"
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
