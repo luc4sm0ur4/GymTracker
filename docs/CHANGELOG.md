@@ -1,4 +1,4 @@
-# 📋 Changelog — GymTracker PRO
+# 📋 Changelog — GymTracker
 
 Todas as alterações notáveis deste projeto são documentadas neste arquivo.
 
@@ -6,22 +6,56 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 
 ---
 
-## [Não Lançado] — Branch `feat/progress-charts`
+## [Não Lançado] — Branch `develop`
+
+- Preparação para classificação de tipos de série (`Normal`, `Aquecimento`, `Drop-set`, `Falha`), registro de peso corporal e geração de APK de release (`v1.0.0`).
+
+---
+
+## [0.2.0] — 2026-12-09 (`feat/settings-backup` → `develop`)
+
+### ✨ Adicionado (`feat`)
+- **Configurações e Preferências (`mobile/app/settings.tsx` & `mobile/src/services/settingsService.ts`):**
+  - Persistência na tabela `user_settings` do SQLite com migração automática de schema (`weight_unit`, `one_rm_formula`, `language`, `athlete_name`, `weekly_goal`, `default_rest_seconds`, `auto_start_rest_timer`, `sound_alert_enabled`, `vibration_alert_enabled`).
+  - Seletores *bottom sheet* minimalistas no estilo Befit para alternância entre **Unidade de carga** (`kg` e `lb`) e **Fórmula de 1RM** (**Epley**, **Brzycki** e **Lander**).
+  - Barra de busca interna nas configurações, edição de perfil/meta semanal e botão de teste ao vivo para bip sonoro e vibração háptica.
+- **Suporte Global a Unidades (`kg`/`lb`) e Fórmulas de 1RM:**
+  - Conversão automática na leitura (`toDisplayWeight`) e normalização em `kg` na gravação (`fromDisplayWeight`), preservando a consistência histórica no banco de dados.
+  - Adaptação dinâmica da **Calculadora de Anilhas (`PlateCalculatorModal.tsx`)** para `kg` (barras de `20`, `15`, `12`, `10`, `0 kg` e passos `±2.5/±5`) e `lb` (barras de `45`, `35`, `25`, `0 lb` e passos `±5/±10`).
+  - Atualização dinâmica dos KPIs, gráfico (`ProgressChart`) e histórico na aba **Progresso (`progress.tsx`)** refletindo a unidade e a fórmula de 1RM selecionadas.
+- **Backup Unificado (`mobile/app/settings/data-backup.tsx`):**
+  - Exportação `.json` contendo todas as tabelas do SQLite e o objeto `settings`.
+  - Importação com validação e *fallback* retrocompatível para arquivos de backup gerados em versões anteriores.
+- **Catálogo Embutido, Animações WebP e Assistentes de Treino:**
+  - Base nativa com ~201 exercícios e componentes `ExerciseMediaPreview` (animações WebP 100% offline) e `ExerciseDetailModal`.
+  - Referência da sessão anterior (*Ghost Data* na coluna `ANTERIOR`) na tela de treino ativo com preenchimento rápido em um toque.
+
+### 🐛 Corrigido (`fix`)
+- **Sessão de Treino Ativa (`mobile/app/workout/[id].tsx`):**
+  - Sincronização automática de cargas já digitadas caso a unidade (`kg` ↔ `lb`) seja alterada nas Configurações durante um treino em andamento (`useFocusEffect`).
+  - Destaque imediato de `NOVO PR` no cabeçalho do exercício quando uma série concluída supera o recorde histórico.
+  - Liberação explícita das instâncias de áudio do `expo-audio` (`player.remove()`) após a reprodução dos bips regressivos.
+- **Tipagem TypeScript (`mobile/components/`):**
+  - Corrigidos os erros de tipagem estática em `ExternalLink.tsx`, `Themed.tsx` e `useColorScheme.ts`, zerando falhas em `npx tsc --noEmit`.
+
+---
+
+## [0.1.1] — 2026-12-08 (`feat/progress-charts` → `develop`)
 
 ### ✨ Adicionado (`feat`)
 - **Aba de Progresso & 1RM (`mobile/app/(tabs)/progress.tsx`):**
-  - Seletor modal de exercícios com destaque visual para exercícios que já possuem séries registradas (`Com dados`).
-  - Cards de indicadores (KPIs) exibindo o **Recorde Pessoal (`PR`)**, o **Melhor 1RM Estimado** (Fórmula de Epley) e o **Percentual de Evolução (`%`)** entre a primeira e a última sessão.
-  - Gráfico vetorial interativo em `react-native-svg` com gradiente verde neon, pontos clicáveis e alternância instantânea entre **Carga Máxima (kg)** e **1RM Estimado (kg)**.
-  - Lista cronológica reversa detalhando cada sessão concluída com carga, repetições e volume total levantado (`kg × reps`).
+  - Seletor modal de exercícios com destaque visual para exercícios que já possuem séries registradas.
+  - Cards de indicadores (KPIs) exibindo o **Recorde Pessoal (`PR`)**, o **Melhor 1RM Estimado** e o **Percentual de Evolução (`%`)** entre a primeira e a última sessão.
+  - Gráfico vetorial interativo em `react-native-svg` com gradiente verde neon, pontos clicáveis e alternância entre **Carga Máxima**, **1RM Estimado** e **Volume Total**.
+  - Lista cronológica reversa detalhando cada sessão concluída com carga, repetições e volume total levantado.
 - **Consultas Analíticas (`mobile/src/services/localDbService.ts`):**
-  - Implementados os métodos `getExercisesForProgress()` e `getExerciseProgressHistory()` com agregação por sessão e cálculo automático de 1RM.
+  - Implementados os métodos `getExercisesForProgress()` e `getExerciseProgressHistory()` com agregação por sessão.
 - **Navegação Inferior (`mobile/app/(tabs)/_layout.tsx`):**
   - Registrada a quarta aba (`Progresso`) com ajuste dinâmico às áreas seguras do sistema via `useSafeAreaInsets()`.
 
 ### 🐛 Corrigido (`fix`)
 - **Propagação Automática de Carga (`mobile/app/workout/[id].tsx`):**
-  - Implementada a função `propagateSetWeight` disparada pelo `onEndEditing` do campo de carga (`kg`), replicando automaticamente o peso inserido para todas as séries posteriores ainda não concluídas do exercício (sem sobrescrever séries anteriores ou já finalizadas).
+  - Implementada a função `propagateSetWeight` disparada pelo `onEndEditing` do campo de carga, replicando automaticamente o peso inserido para todas as séries posteriores ainda não concluídas do exercício.
   - Adicionado fallback no `toggleSetCompleted` para preencher séries subsequentes ainda zeradas caso o usuário conclua a série sem fechar o teclado antes.
   - Adicionada normalização de separador decimal (`,` → `.`) ao salvar a sessão e seleção automática do texto ao focar no campo (`selectTextOnFocus`).
 - **Tipagem de Ícones no SDK 58 (`mobile/app/(tabs)/_layout.tsx`):**
@@ -54,32 +88,30 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 
 ---
 
-## 🗺️ Próximas Entregas Planejadas
+## 🗺️ Status das Entregas e Próximos Passos
 
-### 1. Catálogo Ultra Completo de Exercícios (`feat/exercise-catalog`)
-- [ ] **Base Nativa Extensa (180–220+ exercícios):** Criação do arquivo `mobile/src/data/defaultExercises.ts` cobrindo variações completas para Peito, Costas, Ombros, Bíceps, Tríceps, Quadríceps, Posteriores, Glúteos, Panturrilhas, Abdômen/Core e Antebraço.
-- [ ] **Metadados Detalhados:** Inclusão de equipamento utilizado (Barra, Halteres, Máquina, Polia/Cabo, Peso Corporal, Smith, Kettlebell), músculo alvo principal e resumo técnico de execução.
-- [ ] **Seed Idempotente no SQLite:** População automática na inicialização sem duplicar registros nem sobrescrever exercícios personalizados criados pelo usuário.
-- [ ] **Busca Instantânea e Filtros:** Barra de pesquisa por nome e filtros rápidos por grupo muscular/equipamento nas telas de **Exercícios** e **Adicionar à Rotina**.
+### 1. Catálogo Completo de Exercícios (`feat/exercise-catalog`) — Concluído
+- [x] **Base Nativa Extensa (~201 exercícios):** Catálogo embutido cobrindo Peito, Costas, Ombros, Bíceps, Tríceps, Quadríceps, Posteriores, Glúteos, Panturrilhas, Abdômen/Core e Antebraço.
+- [x] **Seed Idempotente no SQLite:** População automática na inicialização sem duplicar registros nem sobrescrever exercícios personalizados criados pelo usuário.
+- [x] **Busca Instantânea e Filtros:** Barra de pesquisa por nome e filtros rápidos por grupo muscular nas telas de **Exercícios** e **Adicionar à Rotina**.
 
-### 2. GIFs de Execução Offline-First (`feat/exercise-gifs`)
-- [ ] **Reprodução Otimizada (`expo-image`):** Suporte nativo a animações GIF/WebP com política de cache em disco (`cachePolicy="disk"`) para funcionamento sem internet após o primeiro carregamento, mantendo o tamanho do APK enxuto.
-- [ ] **Modal de Visualização Rápida:** Exibição da animação em loop e dicas de postura ao tocar no exercício tanto no catálogo quanto durante a sessão de treino ativa (`workout/[id].tsx`), com fallback textual automático caso esteja offline sem cache prévio.
+### 2. Animações de Execução Offline-First (`feat/exercise-gifs`) — Concluído
+- [x] **Reprodução WebP Offline Embutida (`ExerciseMediaPreview`):** Animações empacotadas localmente sem depender de internet.
+- [x] **Modal de Visualização Rápida (`ExerciseDetailModal`):** Exibição da animação em loop e instruções tanto no catálogo quanto durante a sessão de treino ativa (`workout/[id].tsx`).
 
-### 3. Aba de Configurações Completa (`feat/settings-screen`)
-- [ ] **Persistência de Preferências (`app_settings`):** Tabela dedicada no SQLite para salvar configurações do usuário.
-- [ ] **Treino & Timers:** Configuração de tempo de descanso padrão (`45s`, `60s`, `90s`, `120s`), chave para ativar/desativar a propagação automática de carga entre séries e alternância de unidade de medida (`kg` / `lb`).
-- [ ] **Áudio & Feedback Sensorial:** Controles independentes para ativar/desativar os bips regressivos dos últimos 5 segundos e a vibração ao encerrar o descanso.
-- [ ] **Gestão de Dados & Catálogo:** Centralização da exportação/importação de backup `.json`, botão para atualizar o catálogo padrão de exercícios e opção de resetar apenas o histórico de sessões (com confirmação dupla).
+### 3. Aba de Configurações, Unidades e Fórmulas de 1RM (`feat/settings-backup`) — Concluído
+- [x] **Persistência de Preferências (`user_settings`):** Tabela dedicada no SQLite com migração automática para perfil, meta semanal, descanso, alertas, unidade de medida (`kg` / `lb`), fórmula de 1RM (`Epley`, `Brzycki`, `Lander`) e idioma.
+- [x] **Treino & Timers:** Configuração de descanso padrão (`30s` a `180s`), disparo automático ao concluir série e teste ao vivo de bip sonoro e vibração.
+- [x] **Gestão de Dados & Backup (`settings/data-backup.tsx`):** Exportação/importação `.json` unificada (banco + preferências) e opção de redefinição completa com confirmação dupla.
 
-### 4. Assistentes de Treino & Sobrecarga Progressiva (`feat/workout-helpers`)
-- [ ] **Referência do Treino Anterior (*Ghost Data*):** Exibição discreta da carga e repetições realizadas na última sessão diretamente na linha de cada série (`Anterior: 27,5 kg × 10`).
-- [ ] **Calculadora de Anilhas:** Modal integrado ao campo de carga para calcular rapidamente a distribuição exata de anilhas por lado da barra (com seleção do peso da barra: `20 kg`, `12 kg` ou `0 kg`).
+### 4. Assistentes de Treino & Sobrecarga Progressiva (`feat/workout-helpers`) — Concluído
+- [x] **Referência do Treino Anterior (*Ghost Data*):** Exibição discreta da carga e repetições realizadas na última sessão diretamente na linha de cada série com preenchimento em um toque.
+- [x] **Calculadora de Anilhas (`PlateCalculatorModal`):** Modal integrado para calcular a distribuição simétrica de anilhas por lado da barra em `kg` e `lb`.
 
-### 5. Tipos de Série & Métricas Corporais (`feat/set-types-and-bodyweight`)
+### 5. Tipos de Série & Métricas Corporais (`feat/set-types-and-bodyweight`) — Planejado
 - [ ] **Classificação de Séries (`N`, `W`, `D`, `F`):** Alternância rápida no indicador da série entre **Normal**, **Aquecimento (Warm-up)**, **Drop-set** e **Até a Falha**, desconsiderando séries de aquecimento no cálculo de PR/1RM.
-- [ ] **Frequência Semanal & Peso Corporal:** Visualização de dias treinados na semana (*streak*), revisão de treinos passados e registro periódico de peso corporal.
+- [ ] **Histórico Detalhado de Treinos & Peso Corporal:** Visualização/edição de sessões passadas e registro periódico de peso corporal com acompanhamento evolutivo.
 
-### 6. Distribuição & Documentação Visual (`release/v1.0.0`)
+### 6. Distribuição & Documentação Visual (`release/v1.0.0`) — Planejado
 - [ ] **Build Android Instalável (`.apk`):** Geração do pacote via EAS Build e publicação na aba *Releases* do GitHub para instalação direta sem Expo Go.
 - [ ] **Capturas de Tela:** Inclusão de screenshots das telas principais em `docs/screenshots/` e atualização visual do `README.md`.
