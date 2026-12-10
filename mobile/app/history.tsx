@@ -1,82 +1,167 @@
 import { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  TouchableOpacity,
+  RefreshControl,
+} from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { localDbService, WorkoutSession } from '../src/services/localDbService';
+import {
+  localDbService,
+  WorkoutSession,
+  SetType,
+} from '../src/services/localDbService';
+import { settingsService, WeightUnit } from '../src/services/settingsService';
+
+const SET_TYPE_BADGE: Record<
+  Exclude<SetType, 'normal'>,
+  { short: string; color: string; bg: string }
+> = {
+  warmup: { short: 'W', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.16)' },
+  dropset: { short: 'D', color: '#A855F7', bg: 'rgba(168, 85, 247, 0.16)' },
+  failure: { short: 'F', color: '#EF4444', bg: 'rgba(239, 68, 68, 0.16)' },
+};
 
 export default function HistoryScreen() {
   const router = useRouter();
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchHistory = () => {
+  const fetchHistory = useCallback(() => {
     try {
+      const prefs = settingsService.getSettings();
+      setWeightUnit(prefs.weightUnit);
+
       const data = localDbService.getWorkoutSessions();
       setSessions(data);
     } catch (err) {
-      console.error("Erro ao carregar histórico no SQLite:", err);
+      console.error('Erro ao carregar histórico no SQLite:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       fetchHistory();
-    }, [])
+    }, [fetchHistory])
   );
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
-    return date.toLocaleDateString('pt-BR', { 
-      day: '2-digit', 
-      month: '2-digit', 
-      year: 'numeric', 
-      hour: '2-digit', 
-      minute: '2-digit' 
+    return date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     });
   };
 
-  const renderItem = ({ item }: { item: WorkoutSession }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.routineTitle}>{item.routine_name || 'Treino Concluído'}</Text>
-        <Text style={styles.dateText}>{formatDate(item.start_time)}</Text>
-      </View>
+  const calculateDurationMinutes = (startIso: string, endIso: string) => {
+    const diff = Math.round(
+      (new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000
+    );
+    return diff > 0 ? diff : 1;
+  };
 
-      <View style={styles.divider} />
+  const renderItem = ({ item }: { item: WorkoutSession }) => {
+    const totalVolumeKg = item.logs.reduce(
+      (acc, l) => acc + l.weight_kg * l.reps_completed,
+      0
+    );
+    const totalVolumeDisplay = settingsService.toDisplayWeight(
+      totalVolumeKg,
+      weightUnit
+    );
+    const durationMin = calculateDurationMinutes(item.start_time, item.end_time);
 
-      {item.logs && item.logs.length > 0 ? (
-        item.logs.map((log, index) => (
-          <View key={index} style={styles.logRow}>
-            <Text style={styles.exerciseName} numberOfLines={1}>
-              {log.exercise_name}
+    return (
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.8}
+        onPress={() => router.push(`/workout-history/${item.id}`)}
+      >
+        <View style={styles.cardHeader}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.routineTitle} numberOfLines={1}>
+              {item.routine_name || 'Treino Concluído'}
             </Text>
-            <Text style={styles.logDetails}>
-              Série {log.set_number}: <Text style={styles.highlight}>{log.weight_kg}kg</Text> × {log.reps_completed} reps
-            </Text>
+            <Text style={styles.dateText}>{formatDate(item.start_time)}</Text>
           </View>
-        ))
-      ) : (
-        <Text style={styles.noLogsText}>Nenhum registro de carga salvo nesta sessão.</Text>
-      )}
-    </View>
-  );
+
+          <View style={styles.cardMetaRight}>
+            <Text style={styles.metaPillText}>
+              {durationMin} min • {totalVolumeDisplay} {weightUnit}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color="#64748B" />
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        {item.logs && item.logs.length > 0 ? (
+          item.logs.map((log, index) => {
+            const displayWeight = settingsService.toDisplayWeight(
+              log.weight_kg,
+              weightUnit
+            );
+            const setType = log.set_type || 'normal';
+            const badge = setType !== 'normal' ? SET_TYPE_BADGE[setType] : null;
+
+            return (
+              <View key={index} style={styles.logRow}>
+                <View style={styles.logLeft}>
+                  {badge && (
+                    <View style={[styles.typeBadge, { backgroundColor: badge.bg }]}>
+                      <Text style={[styles.typeBadgeText, { color: badge.color }]}>
+                        {badge.short}
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={styles.exerciseName} numberOfLines={1}>
+                    {log.exercise_name}
+                  </Text>
+                </View>
+
+                <Text style={styles.logDetails}>
+                  Série {log.set_number}:{' '}
+                  <Text style={styles.highlight}>
+                    {displayWeight} {weightUnit}
+                  </Text>{' '}
+                  × {log.reps_completed}
+                </Text>
+              </View>
+            );
+          })
+        ) : (
+          <Text style={styles.noLogsText}>
+            Nenhum registro de carga salvo nesta sessão.
+          </Text>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      {/* Cabeçalho com botão para Evolução de Cargas */}
+      {/* Cabeçalho */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="close" size={32} color="#FFFFFF" />
+          <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
         </TouchableOpacity>
-        
+
         <Text style={styles.headerTitle}>Histórico de Treinos</Text>
-        
-        <TouchableOpacity onPress={() => router.push('./progression')}>
-          <Ionicons name="stats-chart" size={24} color="#00ff00" />
+
+        <TouchableOpacity onPress={() => router.push('/(tabs)/progress')}>
+          <Ionicons name="stats-chart" size={22} color="#00ff00" />
         </TouchableOpacity>
       </View>
 
@@ -88,14 +173,19 @@ export default function HistoryScreen() {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={<Text style={styles.emptyText}>Nenhum treino concluído ainda.</Text>}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>Nenhum treino concluído ainda.</Text>
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => { setRefreshing(true); fetchHistory(); }}
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchHistory();
+              }}
               tintColor="#00ff00"
               colors={['#00ff00']}
-              progressBackgroundColor="#121212"
+              progressBackgroundColor="#121824"
             />
           }
         />
@@ -105,20 +195,80 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000000' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 60, paddingBottom: 16, backgroundColor: '#121212', borderBottomWidth: 1, borderColor: '#1E1E1E' },
+  container: { flex: 1, backgroundColor: '#0B0E14' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 58,
+    paddingBottom: 16,
+    backgroundColor: '#121824',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
-  listContainer: { paddingHorizontal: 20, paddingVertical: 20 },
-  card: { backgroundColor: '#121212', borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: '#1E1E1E' },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  routineTitle: { fontSize: 18, fontWeight: 'bold', color: '#00ff00' },
-  dateText: { fontSize: 12, color: '#888888' },
-  divider: { height: 1, backgroundColor: '#1E1E1E', marginVertical: 12 },
-  logRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 6, gap: 12 },
-  exerciseName: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', flex: 1 },
-  logDetails: { color: '#AAAAAA', fontSize: 13, textAlign: 'right' },
+  listContainer: { padding: 16, paddingBottom: 40 },
+  card: {
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  routineTitle: { fontSize: 16, fontWeight: 'bold', color: '#00ff00' },
+  dateText: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  cardMetaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  metaPillText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: 'bold',
+    backgroundColor: '#0B0E14',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  divider: { height: 1, backgroundColor: '#1E293B', marginVertical: 12 },
+  logRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 5,
+    gap: 10,
+  },
+  logLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  typeBadge: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  typeBadgeText: {
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  exerciseName: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', flex: 1 },
+  logDetails: { color: '#94A3B8', fontSize: 12, textAlign: 'right' },
   highlight: { color: '#00ff00', fontWeight: 'bold' },
-  noLogsText: { color: '#666666', fontStyle: 'italic', fontSize: 12 },
+  noLogsText: { color: '#64748B', fontStyle: 'italic', fontSize: 12 },
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { color: '#888888', textAlign: 'center', marginTop: 40 }
+  emptyText: { color: '#64748B', textAlign: 'center', marginTop: 40 },
 });

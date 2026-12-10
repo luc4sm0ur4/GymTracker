@@ -15,6 +15,7 @@ import {
   WeeklyStats,
   WorkoutSession,
   Routine,
+  BodyWeightLog,
 } from '../../src/services/localDbService';
 import {
   settingsService,
@@ -34,6 +35,10 @@ export default function DashboardHomeScreen() {
     targetWeekly: DEFAULT_SETTINGS.weeklyGoal,
     activeDays: [false, false, false, false, false, false, false],
   });
+  const [bodyWeightSummary, setBodyWeightSummary] = useState<{
+    current: BodyWeightLog | null;
+    previous: BodyWeightLog | null;
+  }>({ current: null, previous: null });
   const [latestSession, setLatestSession] = useState<WorkoutSession | null>(null);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,12 +48,14 @@ export default function DashboardHomeScreen() {
     try {
       const prefs = settingsService.getSettings();
       const stats = localDbService.getWeeklyStats(prefs.weeklyGoal);
+      const bwSummary = localDbService.getLatestBodyWeight();
       const last = localDbService.getLatestWorkoutSession();
       const allRoutines = localDbService.getRoutines();
 
       setAthleteName(prefs.athleteName);
       setWeightUnit(prefs.weightUnit);
       setWeeklyStats(stats);
+      setBodyWeightSummary(bwSummary);
       setLatestSession(last);
       setRoutines(allRoutines);
     } catch (error) {
@@ -94,6 +101,17 @@ export default function DashboardHomeScreen() {
     athleteName && athleteName !== DEFAULT_SETTINGS.athleteName
       ? `OLÁ, ${athleteName.toUpperCase()}`
       : 'BEM-VINDO AO';
+
+  const currentBwDisplay = bodyWeightSummary.current
+    ? settingsService.toDisplayWeight(bodyWeightSummary.current.weight_kg, weightUnit)
+    : null;
+  const previousBwDisplay = bodyWeightSummary.previous
+    ? settingsService.toDisplayWeight(bodyWeightSummary.previous.weight_kg, weightUnit)
+    : null;
+  const bwDelta =
+    currentBwDisplay !== null && previousBwDisplay !== null
+      ? Math.round((currentBwDisplay - previousBwDisplay) * 10) / 10
+      : null;
 
   return (
     <View style={styles.container}>
@@ -195,6 +213,62 @@ export default function DashboardHomeScreen() {
             </View>
           </View>
 
+          {/* Card: Peso Corporal */}
+          <TouchableOpacity
+            style={styles.bodyWeightCard}
+            activeOpacity={0.8}
+            onPress={() => router.push('/body-weight')}
+          >
+            <View style={styles.bodyWeightLeft}>
+              <View style={styles.bodyWeightIconBox}>
+                <Ionicons name="scale-outline" size={20} color="#38BDF8" />
+              </View>
+              <View>
+                <Text style={styles.widgetTitle}>PESO CORPORAL</Text>
+                {currentBwDisplay !== null && bodyWeightSummary.current ? (
+                  <View style={styles.bodyWeightValueRow}>
+                    <Text style={styles.bodyWeightValue}>
+                      {currentBwDisplay} {weightUnit}
+                    </Text>
+                    {bwDelta !== null && bwDelta !== 0 && (
+                      <View
+                        style={[
+                          styles.deltaBadge,
+                          {
+                            backgroundColor:
+                              bwDelta > 0
+                                ? 'rgba(56, 189, 248, 0.14)'
+                                : 'rgba(0, 255, 0, 0.14)',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.deltaBadgeText,
+                            { color: bwDelta > 0 ? '#38BDF8' : '#00ff00' },
+                          ]}
+                        >
+                          {bwDelta > 0 ? `+${bwDelta}` : `${bwDelta}`} {weightUnit}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <Text style={styles.bodyWeightEmpty}>Registrar primeira pesagem</Text>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.bodyWeightRight}>
+              {bodyWeightSummary.current && (
+                <Text style={styles.bodyWeightDate}>
+                  {formatDate(bodyWeightSummary.current.date)}
+                </Text>
+              )}
+              <Ionicons name="chevron-forward" size={18} color="#64748B" />
+            </View>
+          </TouchableOpacity>
+
           {/* Card: Último Treino */}
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>Última Sessão</Text>
@@ -206,23 +280,28 @@ export default function DashboardHomeScreen() {
           </View>
 
           {latestSession ? (
-            <View style={styles.latestCard}>
+            <TouchableOpacity
+              style={styles.latestCard}
+              activeOpacity={0.85}
+              onPress={() => router.push(`/workout-history/${latestSession.id}`)}
+            >
               <View style={styles.latestHeader}>
-                <View>
+                <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.latestRoutineName}>
                     {latestSession.routine_name || 'Treino Concluído'}
                   </Text>
                   <Text style={styles.latestDate}>
-                    {formatDate(latestSession.start_time)}
+                    {formatDate(latestSession.start_time)} • Toque para detalhar
                   </Text>
                 </View>
 
                 {latestSession.routine_id && (
                   <TouchableOpacity
                     style={styles.repeatBtn}
-                    onPress={() =>
-                      router.push(`/workout/${latestSession.routine_id}`)
-                    }
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      router.push(`/workout/${latestSession.routine_id}`);
+                    }}
                   >
                     <Ionicons name="play" size={14} color="#000000" />
                     <Text style={styles.repeatBtnText}>Repetir</Text>
@@ -256,7 +335,7 @@ export default function DashboardHomeScreen() {
                   <Text style={styles.metricValue}>{latestSession.logs.length}</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
           ) : (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>Nenhum treino concluído ainda.</Text>
@@ -353,7 +432,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: '#1E293B',
-    marginBottom: 20,
+    marginBottom: 12,
   },
   widgetHeader: {
     flexDirection: 'row',
@@ -395,6 +474,68 @@ const styles = StyleSheet.create({
   dayDotActive: { backgroundColor: '#00ff00', borderColor: '#00ff00' },
   dayLabelText: { color: '#64748B', fontSize: 11, fontWeight: 'bold' },
   dayLabelTextActive: { color: '#00ff00' },
+
+  bodyWeightCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginBottom: 20,
+  },
+  bodyWeightLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  bodyWeightIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  bodyWeightValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
+  bodyWeightValue: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  deltaBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  deltaBadgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  bodyWeightEmpty: {
+    color: '#38BDF8',
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  bodyWeightRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  bodyWeightDate: {
+    color: '#64748B',
+    fontSize: 11,
+  },
 
   sectionHeaderRow: {
     flexDirection: 'row',
