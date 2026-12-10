@@ -1,4 +1,4 @@
-# 📋 Changelog — GymTracker
+# 📋 Changelog — GymTracker PRO
 
 Todas as alterações notáveis deste projeto são documentadas neste arquivo.
 
@@ -8,7 +8,28 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 
 ## [Não Lançado] — Branch `develop`
 
-- Preparação para classificação de tipos de série (`Normal`, `Aquecimento`, `Drop-set`, `Falha`), registro de peso corporal e geração de APK de release (`v1.0.0`).
+- Preparação para build Android instalável (`.apk` via EAS Build), capturas de tela e fechamento da versão `v1.0.0`.
+
+---
+
+## [0.3.0] — 2026-12-09 (`feat/set-types-and-bodyweight` → `develop`)
+
+### ✨ Adicionado (`feat`)
+- **Classificação de Séries (`N`, `W`, `D`, `F`):**
+  - Migração automática da coluna `set_type` (`normal`, `warmup`, `dropset`, `failure`) na tabela `exercise_logs` (`localDbService.ts`).
+  - Seletor cíclico no indicador de cada série na sessão ativa (`mobile/app/workout/[id].tsx`) com legenda visual e preservação do tipo de série ao aplicar dados anteriores (*Ghost Data*).
+  - Exibição de badges coloridas (`W`, `D`, `F`) nas linhas de exercícios do histórico (`mobile/app/history.tsx`).
+- **Acompanhamento de Peso Corporal (`mobile/app/body-weight.tsx` & `mobile/app/(tabs)/index.tsx`):**
+  - Nova tabela `body_weight_logs` no SQLite com armazenamento normalizado em `kg` e conversão automática para `kg` ou `lb`.
+  - Tela dedicada para registro rápido de pesagens com observações opcionais, cards de KPI (**Atual**, **Variação** e **Mín / Máx**), gráfico evolutivo (`ProgressChart`) e histórico com exclusão.
+  - Card de resumo de **Peso Corporal** integrado ao Dashboard inicial (`(tabs)/index.tsx`) exibindo a última pesagem e badge de variação.
+- **Histórico Detalhado e Edição de Sessões (`mobile/app/workout-history/[id].tsx`):**
+  - Nova tela acessível pelo Dashboard e pelo Histórico para inspecionar qualquer sessão concluída, editar cargas/repetições, alterar tipos de série (`N`/`W`/`D`/`F`), remover séries individuais ou excluir a sessão completa.
+- **Backup JSON v3 (`localDbService.ts`):**
+  - Inclusão de `body_weight_logs` e `set_type` na exportação e importação `.json`, mantendo retrocompatibilidade com backups anteriores.
+
+### 🐛 Corrigido (`fix`)
+- **Cálculo de Recordes e 1RM:** Séries classificadas como **Aquecimento (`W`)** agora são automaticamente desconsideradas na badge `NOVO PR` do treino ativo, em `getExercisePR()` e nos gráficos/KPIs de `getExerciseProgressHistory()`.
 
 ---
 
@@ -95,7 +116,7 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 - [x] **Seed Idempotente no SQLite:** População automática na inicialização sem duplicar registros nem sobrescrever exercícios personalizados criados pelo usuário.
 - [x] **Busca Instantânea e Filtros:** Barra de pesquisa por nome e filtros rápidos por grupo muscular nas telas de **Exercícios** e **Adicionar à Rotina**.
 
-### 2. Animações de Execução Offline-First (`feat/exercise-gifs`) — Concluído
+#### 2. Animações de Execução Offline-First (`feat/exercise-gifs`) — Concluído
 - [x] **Reprodução WebP Offline Embutida (`ExerciseMediaPreview`):** Animações empacotadas localmente sem depender de internet.
 - [x] **Modal de Visualização Rápida (`ExerciseDetailModal`):** Exibição da animação em loop e instruções tanto no catálogo quanto durante a sessão de treino ativa (`workout/[id].tsx`).
 
@@ -108,9 +129,9 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 - [x] **Referência do Treino Anterior (*Ghost Data*):** Exibição discreta da carga e repetições realizadas na última sessão diretamente na linha de cada série com preenchimento em um toque.
 - [x] **Calculadora de Anilhas (`PlateCalculatorModal`):** Modal integrado para calcular a distribuição simétrica de anilhas por lado da barra em `kg` e `lb`.
 
-### 5. Tipos de Série & Métricas Corporais (`feat/set-types-and-bodyweight`) — Planejado
-- [ ] **Classificação de Séries (`N`, `W`, `D`, `F`):** Alternância rápida no indicador da série entre **Normal**, **Aquecimento (Warm-up)**, **Drop-set** e **Até a Falha**, desconsiderando séries de aquecimento no cálculo de PR/1RM.
-- [ ] **Histórico Detalhado de Treinos & Peso Corporal:** Visualização/edição de sessões passadas e registro periódico de peso corporal com acompanhamento evolutivo.
+### 5. Tipos de Série & Métricas Corporais (`feat/set-types-and-bodyweight`) — Concluído
+- [x] **Classificação de Séries (`N`, `W`, `D`, `F`):** Alternância rápida no indicador da série entre **Normal**, **Aquecimento (Warm-up)**, **Drop-set** e **Até a Falha**, desconsiderando séries de aquecimento no cálculo de PR/1RM.
+- [x] **Histórico Detalhado de Treinos & Peso Corporal:** Visualização/edição de sessões passadas (`workout-history/[id].tsx`) e registro periódico de peso corporal com acompanhamento evolutivo (`body-weight.tsx`).
 
 ### 6. Distribuição & Documentação Visual (`release/v1.0.0`) — Planejado
 - [ ] **Build Android Instalável (`.apk`):** Geração do pacote via EAS Build e publicação na aba *Releases* do GitHub para instalação direta sem Expo Go.
