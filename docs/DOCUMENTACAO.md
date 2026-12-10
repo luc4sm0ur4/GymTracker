@@ -1,3 +1,4 @@
+
 # 📘 Documentação Técnica & Histórico de Evolução — GymTracker PRO
 
 Documentação viva do **GymTracker PRO**, registrando a arquitetura, decisões técnicas, funcionalidades implementadas e o histórico cronológico de atualizações desde a estruturação inicial até a versão atual.
@@ -6,12 +7,13 @@ Documentação viva do **GymTracker PRO**, registrando a arquitetura, decisões 
 
 ## 1. Visão Geral e Princípios de Projeto
 
-O **GymTracker PRO** é um aplicativo mobile para registro e acompanhamento de treinos de musculação, projetado para operar **100% offline** e com foco em agilidade durante o uso real dentro da academia.
+O **GymTracker PRO** é um aplicativo mobile para registro e acompanhamento de treinos de musculação e evolução corporal, projetado para operar **100% offline** e com foco em agilidade durante o uso real dentro da academia.
 
 ### Pilares Arquiteturais
-- **Local-First & Offline-First:** Todos os dados (exercícios, rotinas, séries, cargas, mídias WebP, configurações e histórico) são persistidos localmente no dispositivo em SQLite e assets embutidos, sem dependência de conexão com a internet ou servidores externos.
-- **Normalização de Dados em Banco:** Independentemente da unidade exibida na interface (`kg` ou `lb`), todas as cargas são convertidas e armazenadas em **quilogramas (`kg`)** no SQLite, garantindo integridade matemática em gráficos históricos, recordes pessoais (PRs) e backups ao alternar de unidade.
-- **UX-First (Atrito Mínimo):** Fluxos pensados para uso com uma mão entre séries — referência da última sessão (*Ghost Data*) aplicável com um toque, propagação automática de carga, calculadora visual de anilhas integrada, seleção integral de texto ao focar no campo e disparo automático do descanso ao concluir cada série.
+
+- **Local-First & Offline-First:** Todos os dados (exercícios, rotinas, séries, cargas, mídias WebP, peso corporal, configurações e histórico) são persistidos localmente no dispositivo em SQLite e assets embutidos, sem dependência de conexão com a internet ou servidores externos.
+- **Normalização de Dados em Banco:** Independentemente da unidade exibida na interface (`kg` ou `lb`), todas as cargas e pesagens corporais são convertidas e armazenadas em **quilogramas (`kg`)** no SQLite, garantindo integridade matemática em gráficos históricos, recordes pessoais (PRs) e backups ao alternar de unidade.
+- **UX-First (Atrito Mínimo):** Fluxos pensados para uso com uma mão entre séries — referência da última sessão (*Ghost Data*) aplicável com um toque, propagação automática de carga, classificação rápida de séries (`N`, `W`, `D`, `F`), calculadora visual de anilhas integrada, seleção integral de texto ao focar no campo e disparo automático do descanso ao concluir cada série.
 - **Identidade Visual:** Interface minimalista em tema escuro OLED (`#0B0E14` e `#121824`) com alto contraste e destaques em verde neon (`#00ff00`), azul ciano (`#38BDF8`) e dourado (`#FFD700`) para recordes pessoais.
 
 ---
@@ -41,7 +43,7 @@ GymTracker/
 │   ├── app/
 │   │   ├── (tabs)/
 │   │   │   ├── _layout.tsx                 # Navegação inferior (Início, Exercícios, Treinos, Progresso)
-│   │   │   ├── index.tsx                   # Dashboard inicial, atalhos rápidos e resumo semanal
+│   │   │   ├── index.tsx                   # Dashboard inicial, meta semanal, peso corporal e atalhos
 │   │   │   ├── exercises.tsx               # Catálogo CRUD de exercícios com busca, filtros e preview WebP
 │   │   │   ├── routines.tsx                # Listagem e criação de fichas de treino
 │   │   │   └── progress.tsx                # Gráficos SVG de carga, 1RM dinâmico, volume e histórico
@@ -49,9 +51,13 @@ GymTracker/
 │   │   │   └── [id].tsx                    # Adição de exercícios em lote com bloqueio de duplicados
 │   │   ├── settings/
 │   │   │   └── data-backup.tsx             # Exportação/importação JSON (banco + preferências) e reset
-│   │   ├── settings.tsx                    # Central de configurações (perfil, treino, alertas, kg/lb, 1RM)
-│   │   └── workout/
-│   │       └── [id].tsx                    # Sessão de treino ativa, timers, PRs, Ghost Data e anilhas
+│   │   ├── workout-history/
+│   │   │   └── [id].tsx                    # Detalhes e edição de sessões concluídas no histórico
+│   │   ├── workout/
+│   │   │   └── [id].tsx                    # Sessão de treino ativa, timers, PRs, Ghost Data e tipos de série
+│   │   ├── body-weight.tsx                 # Registro e gráfico evolutivo de peso corporal
+│   │   ├── history.tsx                     # Lista completa de sessões de treino concluídas
+│   │   └── settings.tsx                    # Central de configurações (perfil, treino, alertas, kg/lb, 1RM)
 │   ├── components/
 │   │   ├── ExternalLink.tsx                # Wrapper tipado de links externos (Expo Router)
 │   │   ├── Themed.tsx                      # Componentes base compatíveis com React 19
@@ -63,7 +69,7 @@ GymTracker/
 │   │   │   ├── PlateCalculatorModal.tsx    # Calculadora visual de anilhas por lado (kg e lb)
 │   │   │   └── ProgressChart.tsx           # Gráfico vetorial SVG interativo
 │   │   └── services/
-│   │       ├── localDbService.ts           # Camada de acesso ao SQLite, métricas e backup do banco
+│   │       ├── localDbService.ts           # Camada de acesso ao SQLite, métricas, peso corporal e backup
 │   │       └── settingsService.ts          # Preferências do usuário, conversão kg/lb e fórmulas 1RM
 │   ├── app.json
 │   ├── package.json
@@ -71,112 +77,178 @@ GymTracker/
 ├── .gitignore
 ├── CHANGELOG.md
 └── README.md
+```
+
+---
 
 ## 4. Especificação Técnica dos Módulos
 
 ### 4.1. Camada de Dados (`mobile/src/services/localDbService.ts`)
 
-Centraliza todas as consultas síncronas (`getAllSync`, `runSync`) ao SQLite.
+Centraliza todas as consultas síncronas (`getAllSync`, `runSync`, `withTransactionSync`) ao SQLite com migração automática de schema.
 
-**Entidades principais:**
+**Entidades Principais:**
 
-- `exercises`: Catálogo embutido (~201 exercícios) e personalizados (`id`, `name`, `category`, metadados).
-- `routines` e `routine_exercises`: Fichas de treino e vínculo ordenado de exercícios com metas (`target_sets`, `target_reps`, `rest_time_seconds`).
-- `workout_sessions` e `exercise_logs`: Registro histórico de cada treino finalizado (`start_time`, `end_time`, `set_number`, `reps_completed`, `weight_kg`).
+- `exercises`: Catálogo embutido (~201 exercícios) e personalizados (id, name, category, metadados).
+- `workout_routines` e `routine_exercises`: Fichas de treino e vínculo ordenado de exercícios com metas (`target_sets`, `target_reps`, `rest_time_seconds`).
+- `workout_sessions` e `exercise_logs`: Registro histórico de cada treino finalizado (`start_time`, `end_time`, `set_number`, `reps_completed`, `weight_kg`, `set_type`).
+- `body_weight_logs`: Registro histórico de pesagens corporais (`id`, `date`, `weight_kg`, `notes`).
 
-**Consultas analíticas e histórico:**
+**Consultas Analíticas & Histórico:**
 
-- `getExercisePR(exerciseId)`: Retorna a maior carga histórica registrada (em kg) para exibição da badge de Recorde Pessoal.
-- `getLastPerformanceForExercise(exerciseId)`: Recupera as séries da última sessão concluída daquele exercício para alimentar o Ghost Data durante o treino.
-- `getExercisesForProgress()`: Lista exercícios priorizando aqueles que já possuem séries registradas (`session_count`).
-- `getExerciseProgressHistory(exerciseId)`: Agrega por sessão a carga máxima, melhores repetições e volume total levantado.
+- `getExercisePR(exerciseId)`: Retorna a maior carga histórica registrada (em kg) para exibição da badge de Recorde Pessoal, desconsiderando séries marcadas como aquecimento (`warmup`).
+- `getLastPerformanceForExercise(exerciseId)`: Recupera as séries da última sessão concluída daquele exercício (incluindo `set_type`) para alimentar o Ghost Data durante o treino.
+- `getExercisesForProgress()`: Lista exercícios priorizando aqueles que já possuem séries válidas registradas (`has_logs`).
+- `getExerciseProgressHistory(exerciseId)`: Agrega por sessão a carga máxima, melhores repetições e volume total levantado, filtrando séries de aquecimento (`warmup`).
+- `getWorkoutSessionById(id)`, `updateWorkoutSessionLogs(id, logs)` e `deleteWorkoutSession(id)`: Suporte completo à inspeção, edição retroativa e exclusão de sessões concluídas.
+- `getBodyWeightLogs()`, `getLatestBodyWeight()`, `addBodyWeightLog(...)` e `deleteBodyWeightLog(id)`: Gestão completa de peso corporal normalizado em kg.
 
-**Portabilidade JSON:** Serializa todas as tabelas em um único payload `.json` para compartilhamento/backup e permite restauração completa no banco local.
+**Portabilidade JSON (version: 3):**
+
+Serializa todas as tabelas (incluindo `body_weight_logs` e `set_type`) em um único payload `.json` para compartilhamento/backup e permite restauração retrocompatível no banco local.
 
 ### 4.2. Serviço de Preferências, Unidades e 1RM (`mobile/src/services/settingsService.ts`)
 
 Gerencia a tabela `user_settings` no SQLite com migração automática de schema (`ALTER TABLE`) e fornece utilitários centralizados para toda a aplicação.
 
-**Preferências persistidas:**
+**Preferências Persistidas:**
 
 - `athleteName` e `weeklyGoal` (meta de 1 a 7 treinos por semana).
 - `defaultRestSeconds` (descanso padrão) e `autoStartRestTimer` (disparo automático ao concluir série).
 - `soundAlertEnabled` (bip sonoro) e `vibrationAlertEnabled` (vibração háptica).
 - `weightUnit` (`'kg'` ou `'lb'`), `oneRmFormula` (`'epley'`, `'brzycki'` ou `'lander'`) e `language`.
 
-**Conversão bidirecional de unidades:**
+**Conversão Bidirecional de Unidades:**
 
-- `toDisplayWeight(weightKg, unit)`: Converte cargas armazenadas em kg para exibição na interface (kg ou lb).
+- `toDisplayWeight(weightKg, unit)`: Converte cargas e pesagens armazenadas em kg para exibição na interface (kg ou lb).
 - `fromDisplayWeight(displayWeight, unit)`: Converte inputs do usuário de volta para kg antes de salvar no SQLite.
 
-**Cálculo dinâmico de 1RM (`calculateEstimated1RM`):**
+**Cálculo Dinâmico de 1RM (`calculateEstimated1RM`):**
 
 - **Epley:**
 
-  \[
+  $$
   \text{1RM} = \text{Carga} \times \left(1 + \frac{\text{Repetições}}{30}\right)
-  \]
+  $$
 
 - **Brzycki:**
 
-  \[
+  $$
   \text{1RM} = \text{Carga} \times \frac{36}{37 - \text{Repetições}}
-  \]
+  $$
 
 - **Lander:**
 
-  \[
+  $$
   \text{1RM} = \frac{100 \times \text{Carga}}{101.3 - 2.67123 \times \text{Repetições}}
-  \]
+  $$
 
-### 4.3. Sessão de Treino Ativa e Assistentes (`mobile/app/workout/[id].tsx` e `PlateCalculatorModal.tsx`)
+### 4.3. Sessão de Treino Ativa & Assistentes (`mobile/app/workout/[id].tsx` & `PlateCalculatorModal.tsx`)
 
-**Cronômetro geral e timer de descanso:**
+**Cronômetro Geral e Timer de Descanso:**
 
 - Contador contínuo da sessão (`MM:SS` ou `HH:MM:SS`).
 - Barra flutuante fixa na base da tela com controles rápidos (`+10s` e `Pular`), respeitando a preferência de início automático (`autoStartRestTimer`).
 
-**Contagem regressiva sensorial:**
+**Contagem Regressiva Sensorial:**
 
-Nos últimos 5 segundos (`restTimeLeft <= 5`), dispara bips sonoros via `expo-audio` (com `playsInSilentMode: true` e liberação automática de instância via `player.remove()`), acompanhados de vibração curta (120 ms), finalizando com vibração dupla ao zerar.
+Nos últimos 5 segundos (`restTimeLeft <= 5`), dispara bips sonoros via `expo-audio` (com `playsInSilentMode: true` e liberação automática de instância via `player.remove()`) acompanhados de vibração curta (120ms), finalizando com vibração dupla ao zerar.
 
-**Referência da sessão anterior (Ghost Data):**
+**Classificação de Séries (N, W, D, F):**
 
-Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetições feitas na última sessão (ex.: `60×10`). Um toque no badge preenche automaticamente a série atual e propaga a carga para as séries seguintes ainda zeradas.
+Toque direto no indicador da série alterna ciclicamente entre Normal (1, 2, ...), Aquecimento (W — âmbar), Drop-set (D — roxo) e Falha (F — vermelho).
 
-**Preenchimento inteligente e sincronização de unidade:**
+Séries marcadas como W (Aquecimento) são automaticamente ignoradas na apuração de NOVO PR e nos gráficos de força.
+
+**Referência da Sessão Anterior (Ghost Data):**
+
+Exibe na coluna ANTERIOR a carga (já convertida para kg ou lb) e repetições feitas na última sessão (ex.: `60×10`). Um toque no badge preenche automaticamente a série atual (incluindo o `set_type` anterior) e propaga a carga para as séries seguintes ainda zeradas.
+
+**Preenchimento Inteligente e Sincronização de Unidade:**
 
 - Propagação automática de carga via `onEndEditing` e fallback ao concluir série (`toggleSetCompleted`).
 - Sincronização automática via `useFocusEffect` caso a unidade de carga (kg ↔ lb) seja alterada nas Configurações com um treino em andamento.
-- Atualização em tempo real da badge de PR para **NOVO PR** quando uma série concluída supera o recorde histórico.
+- Atualização em tempo real da badge de PR para NOVO PR quando uma série válida concluída supera o recorde histórico.
 
-**Calculadora de anilhas (`PlateCalculatorModal.tsx`):**
+**Calculadora de Anilhas (`PlateCalculatorModal.tsx`):**
 
-- Diagrama visual da barra mostrando a montagem simétrica por lado e resumo agrupado das anilhas.
-- Adapta-se automaticamente às unidades:
-  - **kg:** barra olímpica 20 kg, técnica 15 kg, reta 12 kg, barra W 10 kg, sem barra 0 kg; incrementos ±2.5 / ±5.
-  - **lb:** olímpica 45 lb, técnica 35 lb, barra W 25 lb, sem barra 0 lb; incrementos ±5 / ±10.
-- Filtro interativo das anilhas disponíveis na academia e botão para aplicar a carga calculada diretamente nas séries pendentes do exercício.
+Diagrama visual da barra mostrando a montagem simétrica por lado e resumo agrupado das anilhas.
 
-### 4.4. Aba de Progresso e 1RM (`mobile/app/(tabs)/progress.tsx`)
+Adapta-se automaticamente a:
 
-- **Seletor modal e atalhos rápidos:** Lista os exercícios com histórico registrado e exibe chips de troca rápida no topo da tela.
-- **Indicadores (KPIs):** Exibe o PR Máximo, o 1RM Estimado (identificando a fórmula ativa: EPLEY, BRZYCKI ou LANDER) e o Volume Máximo (kg/t ou lb/klb).
-- **Gráfico interativo (`ProgressChart.tsx`):** Alternância instantânea entre Carga Máxima, 1RM Estimado e Volume Total da Sessão, com pontos selecionáveis e cálculo de evolução percentual (%).
+- **kg:** barra olímpica 20 kg, técnica 15 kg, reta 12 kg, barra W 10 kg, sem barra 0 kg; incrementos ±2.5 / ±5.
+- **lb:** olímpica 45 lb, técnica 35 lb, barra W 25 lb, sem barra 0 lb; incrementos ±5 / ±10.
 
-### 4.5. Configurações e Backup (`mobile/app/settings.tsx` e `mobile/app/settings/data-backup.tsx`)
+### 4.4. Aba de Progresso & 1RM (`mobile/app/(tabs)/progress.tsx`)
 
-- **Tela de Configurações (`settings.tsx`):** Busca instantânea por palavra-chave, edição de perfil/meta semanal, preferências de descanso, teste ao vivo de alertas sonoros/hápticos e seletores bottom sheet no estilo minimalista (puxador superior, título centralizado e pílulas arredondadas) para Unidade de carga e Fórmula de 1RM.
-- **Dados e Backup (`data-backup.tsx`):** Exporta um arquivo `.json` unificado contendo todo o banco SQLite e o objeto `settings`, e restaura backups com validação e fallback seguro para arquivos gerados em versões anteriores.
+**Seletor Modal e Atalhos Rápidos:**
+
+Lista os exercícios com histórico registrado e exibe chips de troca rápida no topo da tela.
+
+**Indicadores (KPIs):**
+
+Exibe o PR Máximo, o 1RM Estimado (identificando a fórmula ativa: EPLEY, BRZYCKI ou LANDER) e o Volume Máximo (kg/t ou lb/klb).
+
+**Gráfico Interativo (`ProgressChart.tsx`):**
+
+Alternância instantânea entre Carga Máxima, 1RM Estimado e Volume Total da Sessão, com pontos selecionáveis e cálculo de evolução percentual (%).
+
+### 4.5. Métricas Corporais e Histórico Editável (`body-weight.tsx`, `history.tsx`, `workout-history/[id].tsx`)
+
+**Peso Corporal (`mobile/app/body-weight.tsx`):**
+
+Formulário rápido com suporte a kg e lb e observações opcionais, cards de KPI (Atual, Variação desde a primeira pesagem e Mín / Máx), gráfico evolutivo reutilizando `ProgressChart` e lista cronológica reversa com exclusão.
+
+Integrado ao card resumo na tela Início (`(tabs)/index.tsx`).
+
+**Histórico Detalhado e Edição (`mobile/app/history.tsx` & `mobile/app/workout-history/[id].tsx`):**
+
+Listagem de sessões concluídas com duração, volume total e tags visuais (W, D, F).
+
+Ao abrir qualquer sessão, permite:
+
+- Editar cargas e repetições.
+- Alterar o tipo de cada série.
+- Remover séries individuais.
+- Excluir o treino completo.
+
+### 4.6. Configurações e Backup (`mobile/app/settings.tsx` & `mobile/app/settings/data-backup.tsx`)
+
+**Tela de Configurações (`settings.tsx`):**
+
+Busca instantânea por palavra-chave, edição de perfil/meta semanal, preferências de descanso, teste ao vivo de alertas sonoros/hápticos e seletores bottom sheet minimalistas para Unidade de carga e Fórmula de 1RM.
+
+**Dados e Backup (`data-backup.tsx`):**
+
+Exporta um arquivo `.json` unificado contendo todo o banco SQLite (incluindo `body_weight_logs` e `set_type`) e o objeto `settings`, e restaura backups com validação e fallback seguro para arquivos gerados em versões anteriores.
 
 ---
 
 ## 5. Histórico Cronológico de Atualizações
 
+### Atualização 07 — Tipos de Série (N/W/D/F), Peso Corporal e Histórico Editável
+
+- **Branch:** `feat/set-types-and-bodyweight` → mergeada via PR na `develop`
+- **Tipo:** `feat`
+- **Arquivos criados/alterados:**
+  - `mobile/src/services/localDbService.ts`
+  - `mobile/app/(tabs)/index.tsx`
+  - `mobile/app/workout/[id].tsx`
+  - `mobile/app/history.tsx`
+  - `mobile/app/workout-history/[id].tsx`
+  - `mobile/app/body-weight.tsx`
+
+**O que foi feito:**
+
+- Adicionada coluna `set_type` (`normal`, `warmup`, `dropset`, `failure`) na tabela `exercise_logs` com migração automática e atualização do backup JSON para `version: 3`.
+- Implementado seletor cíclico de tipo de série (1 → W → D → F) no treino ativo (`workout/[id].tsx`) com legenda visual e exclusão automática de séries de aquecimento (`warmup`) nos cálculos de PR e 1RM estimado.
+- Criada a tabela `body_weight_logs` e a tela `body-weight.tsx` com registro rápido em kg/lb, KPIs de variação, gráfico evolutivo e widget de resumo no Dashboard (`(tabs)/index.tsx`).
+- Atualizado `history.tsx` e criada a tela `workout-history/[id].tsx` para visualizar, editar cargas/reps/tipos de série ou excluir sessões de treino concluídas.
+
 ### Atualização 06 — Configurações Completas, Unidades (kg/lb), Fórmulas de 1RM e Backup
 
 - **Branch:** `feat/settings-backup` → mergeada via PR na `develop`
-- **Tipo:** `feat` / `fix`
+- **Tipo:** `feat / fix`
 - **Arquivos criados/alterados:**
   - `mobile/app/settings.tsx`
   - `mobile/app/settings/data-backup.tsx`
@@ -198,7 +270,7 @@ Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetiçõ
 
 ### Atualização 05 — Catálogo Embutido, Animações WebP Offline e Assistentes de Treino
 
-- **Branch:** `feat/exercise-catalog` e `feat/workout-helpers` → mergeadas na `develop`
+- **Branch:** `feat/exercise-catalog` & `feat/workout-helpers` → mergeadas na `develop`
 - **Tipo:** `feat`
 - **Arquivos criados/alterados:**
   - `mobile/src/components/ExerciseMediaPreview.tsx`
@@ -218,12 +290,12 @@ Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetiçõ
 ### Atualização 04 — Propagação Automática de Carga e Refinamento de Input
 
 - **Branch:** `feat/progress-charts`
-- **Tipo:** `fix` (melhoria de usabilidade na sessão de treino)
+- **Tipo:** `fix` (Melhoria de usabilidade na sessão de treino)
 - **Arquivo alterado:** `mobile/app/workout/[id].tsx`
 
 **O que foi feito:**
 
-- Implementada a função `propagateSetWeight`, disparada pelo evento `onEndEditing` do campo de carga, replicando o peso digitado para as séries posteriores ainda não concluídas sem sobrescrever séries anteriores ou já finalizadas.
+- Implementada a função `propagateSetWeight` disparada pelo evento `onEndEditing` do campo de carga, replicando o peso digitado para as séries posteriores ainda não concluídas sem sobrescrever séries anteriores ou já finalizadas.
 - Adicionado fallback no `toggleSetCompleted` para preencher séries subsequentes zeradas caso a série seja concluída com o teclado ainda aberto.
 - Adicionada normalização de separador decimal (`,` → `.`) no salvamento da sessão e `selectTextOnFocus` nos inputs numéricos.
 
@@ -245,7 +317,7 @@ Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetiçõ
 ### Atualização 02 — Migração do Ambiente para Expo SDK 58
 
 - **Branch:** `feat/progress-charts`
-- **Tipo:** `chore` / `fix`
+- **Tipo:** `chore / fix`
 - **Arquivos alterados:**
   - `mobile/package.json`
   - `mobile/package-lock.json`
@@ -260,8 +332,17 @@ Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetiçõ
 ### Atualização 01 — Base Funcional e Arquitetura Local-First
 
 - **Branch:** `configuração` → mergeada via PR na `develop`
-- **Tipo:** `feat` (versão inicial funcional)
-- **Arquivos criados:** Estrutura completa em `mobile/`, `localDbService.ts`, `(tabs)/index.tsx`, `(tabs)/exercises.tsx`, `(tabs)/routines.tsx`, `add-to-routine/[id].tsx`, `workout/[id].tsx`, `.gitignore` e `README.md`.
+- **Tipo:** `feat` (Versão inicial funcional)
+- **Arquivos criados:**
+  - Estrutura completa em `mobile/`
+  - `localDbService.ts`
+  - `(tabs)/index.tsx`
+  - `(tabs)/exercises.tsx`
+  - `(tabs)/routines.tsx`
+  - `add-to-routine/[id].tsx`
+  - `workout/[id].tsx`
+  - `.gitignore`
+  - `README.md`
 
 **O que foi feito:**
 
@@ -274,13 +355,13 @@ Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetiçõ
 
 ## 6. Fluxo de Trabalho Git e Roadmap
 
-### Convenções adotadas
+### Convenções Adotadas
 
-- **Branches principais:** `main` (versões estáveis públicas) e `develop` (integração contínua das funcionalidades).
-- **Branches de trabalho:** Criadas a partir da `develop` usando prefixos padronizados (`feat/`, `fix/`, `chore/`, `docs/`), sem caracteres especiais ou acentuação.
+- **Branches Principais:** `main` (versões estáveis públicas) e `develop` (integração contínua das funcionalidades).
+- **Branches de Trabalho:** Criadas a partir da `develop` usando prefixos padronizados (`feat/`, `fix/`, `chore/`, `docs/`), sem caracteres especiais ou acentuação.
 - **Commits:** Padrão Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
 
-### Status das entregas e próximos passos
+### Status das Entregas e Próximos Passos
 
 #### 1. Catálogo Completo de Exercícios (`feat/exercise-catalog`) — Concluído
 
@@ -290,26 +371,26 @@ Exibe na coluna **ANTERIOR** a carga (já convertida para kg ou lb) e repetiçõ
 
 #### 2. Animações de Execução Offline-First (`feat/exercise-gifs`) — Concluído
 
-- [x] **Reprodução WebP Offline Embutida (`ExerciseMediaPreview`):** Animações leves empacotadas localmente sem depender de conexão externa.
+- [x] **Reprodução WebP Offline Embutida (`ExerciseMediaPreview`):** Animações empacotadas localmente sem depender de internet.
 - [x] **Modal de Visualização Rápida (`ExerciseDetailModal`):** Exibição da animação em loop e instruções tanto no catálogo quanto durante a sessão de treino ativa (`workout/[id].tsx`).
 
 #### 3. Aba de Configurações, Unidades e Fórmulas de 1RM (`feat/settings-backup`) — Concluído
 
 - [x] **Persistência de Preferências (`user_settings`):** Tabela dedicada no SQLite com migração automática para perfil, meta semanal, descanso, alertas, unidade de medida (kg / lb), fórmula de 1RM (Epley, Brzycki, Lander) e idioma.
-- [x] **Treino e Timers:** Configuração de descanso padrão (30s a 180s), disparo automático ao concluir série e teste ao vivo de bip sonoro e vibração.
-- [x] **Gestão de Dados e Backup (`settings/data-backup.tsx`):** Exportação/importação `.json` unificada (banco + preferências) e opção de redefinição completa com confirmação dupla.
+- [x] **Treino & Timers:** Configuração de descanso padrão (30s a 180s), disparo automático ao concluir série e teste ao vivo de bip sonoro e vibração.
+- [x] **Gestão de Dados & Backup (`settings/data-backup.tsx`):** Exportação/importação `.json` unificada (banco + preferências) e opção de redefinição completa com confirmação dupla.
 
-#### 4. Assistentes de Treino e Sobrecarga Progressiva (`feat/workout-helpers`) — Concluído
+#### 4. Assistentes de Treino & Sobrecarga Progressiva (`feat/workout-helpers`) — Concluído
 
 - [x] **Referência do Treino Anterior (Ghost Data):** Exibição discreta da carga e repetições da última sessão na linha de cada série com preenchimento em um toque.
 - [x] **Calculadora de Anilhas (`PlateCalculatorModal`):** Modal integrado ao cabeçalho e aos cards de exercício calculando a montagem simétrica por lado da barra em kg e lb.
 
-#### 5. Tipos de Série e Métricas Corporais (`feat/set-types-and-bodyweight`) — Planejado
+#### 5. Tipos de Série & Métricas Corporais (`feat/set-types-and-bodyweight`) — Concluído
 
-- [ ] **Classificação de Séries (N, W, D, F):** Alternância rápida no indicador da série entre Normal, Aquecimento (Warm-up), Drop-set e Até a Falha, desconsiderando séries de aquecimento no cálculo de PR/1RM.
-- [ ] **Histórico Detalhado de Treinos e Peso Corporal:** Visualização e edição de treinos passados concluídos e registro periódico de peso corporal com acompanhamento evolutivo.
+- [x] **Classificação de Séries (N, W, D, F):** Alternância rápida no indicador da série entre Normal, Aquecimento (Warm-up), Drop-set e Até a Falha, desconsiderando séries de aquecimento no cálculo de PR/1RM.
+- [x] **Histórico Detalhado de Treinos & Peso Corporal:** Visualização/edição de sessões passadas (`workout-history/[id].tsx`) e registro periódico de peso corporal com acompanhamento evolutivo (`body-weight.tsx`).
 
-#### 6. Distribuição e Documentação Visual (`release/v1.0.0`) — Planejado
+#### 6. Distribuição & Documentação Visual (`release/v1.0.0`) — Planejado
 
 - [ ] **Build Android Instalável (.apk):** Geração do pacote via EAS Build e publicação na aba Releases do GitHub para instalação direta sem Expo Go.
 - [ ] **Capturas de Tela:** Inclusão de screenshots das telas principais em `docs/screenshots/` e atualização visual do `README.md`.
