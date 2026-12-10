@@ -20,6 +20,7 @@ import {
   RoutineExercise,
   ExerciseLog,
   Exercise,
+  SetType,
 } from '../../src/services/localDbService';
 import { settingsService, WeightUnit } from '../../src/services/settingsService';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
@@ -27,6 +28,38 @@ import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { PlateCalculatorModal } from '../../src/components/PlateCalculatorModal';
 
 const ALERT_SOUND_URL = 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg';
+
+const SET_TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'dropset', 'failure'];
+
+const SET_TYPE_STYLE: Record<
+  SetType,
+  { short: string; color: string; bg: string; border: string }
+> = {
+  normal: {
+    short: 'N',
+    color: '#FFFFFF',
+    bg: 'transparent',
+    border: 'transparent',
+  },
+  warmup: {
+    short: 'W',
+    color: '#F59E0B',
+    bg: 'rgba(245, 158, 11, 0.16)',
+    border: '#F59E0B',
+  },
+  dropset: {
+    short: 'D',
+    color: '#A855F7',
+    bg: 'rgba(168, 85, 247, 0.16)',
+    border: '#A855F7',
+  },
+  failure: {
+    short: 'F',
+    color: '#EF4444',
+    bg: 'rgba(239, 68, 68, 0.16)',
+    border: '#EF4444',
+  },
+};
 
 export default function WorkoutSessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -237,6 +270,7 @@ export default function WorkoutSessionScreen() {
                   set_number: existingSets.length + i + 1,
                   reps_completed: ex.target_reps || '10',
                   weight_kg: lastWeight,
+                  set_type: 'normal' as SetType,
                   completed: false,
                 }));
                 updatedLogs[ex.exercise_id] = [...existingSets, ...extraSets];
@@ -248,6 +282,7 @@ export default function WorkoutSessionScreen() {
                 set_number: index + 1,
                 reps_completed: ex.target_reps || '10',
                 weight_kg: '0',
+                set_type: 'normal' as SetType,
                 completed: false,
               }));
             }
@@ -350,7 +385,12 @@ export default function WorkoutSessionScreen() {
       const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
       const updated = current.map((set, idx) => {
         if (idx === setIndex) {
-          return { ...set, weight_kg: weightStr, reps_completed: repsStr };
+          return {
+            ...set,
+            weight_kg: weightStr,
+            reps_completed: repsStr,
+            set_type: prevLog.set_type || set.set_type || 'normal',
+          };
         }
         if (
           idx > setIndex &&
@@ -362,6 +402,20 @@ export default function WorkoutSessionScreen() {
         return set;
       });
       return { ...prev, [exerciseId]: updated };
+    });
+  };
+
+  const cycleSetType = (exerciseId: number, setIndex: number) => {
+    setSessionLogs((prev) => {
+      const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
+      if (!current[setIndex]) return prev;
+
+      const currentType: SetType = current[setIndex].set_type || 'normal';
+      const nextIdx =
+        (SET_TYPE_CYCLE.indexOf(currentType) + 1) % SET_TYPE_CYCLE.length;
+      current[setIndex] = { ...current[setIndex], set_type: SET_TYPE_CYCLE[nextIdx] };
+
+      return { ...prev, [exerciseId]: current };
     });
   };
 
@@ -500,6 +554,7 @@ export default function WorkoutSessionScreen() {
             set_number: log.set_number,
             reps_completed: parseInt(log.reps_completed, 10) || 0,
             weight_kg: normalizedWeightKg,
+            set_type: log.set_type || 'normal',
           });
         }
       });
@@ -578,15 +633,32 @@ export default function WorkoutSessionScreen() {
           restTimeLeft !== null && { paddingBottom: 110 },
         ]}
       >
+        {/* Legenda discreta dos Tipos de Série */}
+        <View style={styles.setTypeLegendBar}>
+          <Text style={styles.setTypeLegendHint}>Toque no nº da série:</Text>
+          <Text style={styles.setTypeLegendItem}>
+            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>1</Text> Normal
+          </Text>
+          <Text style={styles.setTypeLegendItem}>
+            <Text style={{ color: '#F59E0B', fontWeight: 'bold' }}>W</Text> Aquec.
+          </Text>
+          <Text style={styles.setTypeLegendItem}>
+            <Text style={{ color: '#A855F7', fontWeight: 'bold' }}>D</Text> Drop
+          </Text>
+          <Text style={styles.setTypeLegendItem}>
+            <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>F</Text> Falha
+          </Text>
+        </View>
+
         {routine.exercises.map((ex, exIndex) => {
           const isFirst = exIndex === 0;
           const isLast = exIndex === routine.exercises.length - 1;
           const logs = sessionLogs[ex.exercise_id] || [];
           const storedPrKg = exercisePRs[ex.exercise_id] || 0;
 
-          // Verifica se alguma série concluída nesta sessão superou o PR anterior
+          // Verifica se alguma série válida (não-aquecimento) superou o PR anterior
           const bestSessionKg = logs.reduce((maxKg, s) => {
-            if (!s.completed) return maxKg;
+            if (!s.completed || s.set_type === 'warmup') return maxKg;
             const entered = parseFloat(String(s.weight_kg).replace(',', '.')) || 0;
             const asKg = settingsService.fromDisplayWeight(entered, weightUnit);
             return asKg > maxKg ? asKg : maxKg;
@@ -706,7 +778,7 @@ export default function WorkoutSessionScreen() {
 
               {/* Tabela de Séries */}
               <View style={styles.setsTableHeader}>
-                <Text style={[styles.colLabel, { width: 32 }]}>SÉRIE</Text>
+                <Text style={[styles.colLabel, { width: 34 }]}>SÉRIE</Text>
                 <Text style={[styles.colLabel, { width: 76 }]}>ANTERIOR</Text>
                 <Text style={[styles.colLabel, { flex: 1 }]}>
                   {weightUnit.toUpperCase()}
@@ -726,12 +798,36 @@ export default function WorkoutSessionScreen() {
                   ? settingsService.toDisplayWeight(prevSetLog.weight_kg, weightUnit)
                   : 0;
 
+                const setType: SetType = set.set_type || 'normal';
+                const typeStyle = SET_TYPE_STYLE[setType];
+                const setIndicatorLabel =
+                  setType === 'normal' ? String(set.set_number) : typeStyle.short;
+
                 return (
                   <View
                     key={setIndex}
                     style={[styles.setRow, set.completed && styles.setRowCompleted]}
                   >
-                    <Text style={styles.setNumberText}>{set.set_number}</Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.setTypeBtn,
+                        setType !== 'normal' && {
+                          backgroundColor: typeStyle.bg,
+                          borderColor: typeStyle.border,
+                        },
+                      ]}
+                      activeOpacity={0.7}
+                      onPress={() => cycleSetType(ex.exercise_id, setIndex)}
+                    >
+                      <Text
+                        style={[
+                          styles.setNumberText,
+                          { color: typeStyle.color },
+                        ]}
+                      >
+                        {setIndicatorLabel}
+                      </Text>
+                    </TouchableOpacity>
 
                     {prevSetLog ? (
                       <TouchableOpacity
@@ -956,6 +1052,27 @@ const styles = StyleSheet.create({
 
   content: { padding: 16, paddingBottom: 40 },
 
+  setTypeLegendBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#121824',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    marginBottom: 12,
+  },
+  setTypeLegendHint: {
+    color: '#64748B',
+    fontSize: 11,
+  },
+  setTypeLegendItem: {
+    color: '#94A3B8',
+    fontSize: 11,
+  },
+
   exerciseCard: {
     backgroundColor: '#121824',
     borderRadius: 14,
@@ -1059,8 +1176,16 @@ const styles = StyleSheet.create({
     borderColor: '#1E293B',
   },
   setRowCompleted: { borderColor: '#00ff00', backgroundColor: '#0A290A' },
+  setTypeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   setNumberText: {
-    width: 32,
     color: '#FFFFFF',
     fontWeight: 'bold',
     textAlign: 'center',
