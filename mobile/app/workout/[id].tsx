@@ -9,6 +9,8 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
+  AppState,
+  BackHandler,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,6 +60,20 @@ const SET_TYPE_STYLE: Record<
   },
 };
 
+interface DraftSetItem {
+  set_number: number;
+  reps_completed: string;
+  weight_kg: string;
+  set_type: SetType;
+  completed: boolean;
+}
+
+interface WorkoutDraftPayload {
+  unit: WeightUnit;
+  sessionLogs: { [exerciseId: number]: DraftSetItem[] };
+  restEndAtMs?: number | null;
+}
+
 export default function WorkoutSessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -66,11 +82,25 @@ export default function WorkoutSessionScreen() {
 
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [loading, setLoading] = useState(true);
-  const [startTime] = useState<string>(new Date().toISOString());
   const [weightUnit, setWeightUnit] = useState<WeightUnit>(
     () => settingsService.getSettings().weightUnit
   );
   const activeUnitRef = useRef<WeightUnit>(weightUnit);
+
+  // Referências de tempo real (Date.now()) para precisão mesmo em segundo plano
+  const startedAtMsRef = useRef<number>(Date.now());
+  const restEndAtMsRef = useRef<number | null>(null);
+  const lastAlertedSecondRef = useRef<number | null>(null);
+
+  // Controle de ciclo de vida do rascunho
+  const hasHydratedDraftRef = useRef(false);
+  const isFinalizedOrDiscardedRef = useRef(false);
+  const latestDraftSnapshotRef = useRef<{
+    routineId: number;
+    routineName: string;
+    startedAtMs: number;
+    draftJson: string;
+  } | null>(null);
 
   // RECORDES PESSOAIS (PRs): { [exercise_id]: carga_maxima_em_kg }
   const [exercisePRs, setExercisePRs] = useState<{ [key: number]: number }>({});
@@ -85,7 +115,6 @@ export default function WorkoutSessionScreen() {
 
   // --- TIMER DE DESCANSO ---
   const [restTimeLeft, setRestTimeLeft] = useState<number | null>(null);
-  const restIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // --- MODAL DE DETALHES / EXECUÇÃO DO EXERCÍCIO ---
   const [inspectExercise, setInspectExercise] = useState<Exercise | null>(null);
@@ -106,7 +135,14 @@ export default function WorkoutSessionScreen() {
   const [editRest, setEditRest] = useState('60');
 
   // Estrutura dos logs do treino
-  const [sessionLogs, setSessionLogs] = useState<{ [key: number]: any[] }>({});
+  const [sessionLogs, setSessionLogs] = useState<{ [key: number]: DraftSetItem[] }>({});
+
+  const flushDraftNow = useCallback(() => {
+    if (isFinalizedOrDiscardedRef.current) return;
+    if (!hasHydratedDraftRef.current) return;
+    if (!latestDraftSnapshotRef.current) return;
+    localDbService.saveActiveWorkoutDraft(latestDraftSnapshotRef.current);
+  }, []);
 
   // Sincroniza unidade de carga caso o usuário altere nas Configurações durante o treino
   useFocusEffect(
@@ -116,7 +152,7 @@ export default function WorkoutSessionScreen() {
 
       if (latestUnit !== previousUnit) {
         setSessionLogs((prevLogs) => {
-          const converted: { [key: number]: any[] } = {};
+          const converted: { [key: number]: DraftSetItem[] } = {};
           for (const [exId, sets] of Object.entries(prevLogs)) {
             converted[Number(exId)] = sets.map((s) => {
               const numericVal = parseFloat(
@@ -148,13 +184,54 @@ export default function WorkoutSessionScreen() {
     alertService.preload();
   }, []);
 
-  // Cronômetro Geral
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => clearInterval(timer);
+  // Sincronização determinística de ambos os timers via relógio real (Date.now())
+  const syncTimersWithClock = useCallback(() => {
+    const now = Date.now();
+
+    // 1. Cronômetro geral do treino
+    const elapsed = Math.max(0, Math.floor((now - startedAtMsRef.current) / 1000));
+    setElapsedSeconds(elapsed);
+
+    // 2. Timer de descanso em andamento
+    if (restEndAtMsRef.current !== null) {
+      const remainingMs = restEndAtMsRef.current - now;
+
+      if (remainingMs <= 0) {
+        restEndAtMsRef.current = null;
+        lastAlertedSecondRef.current = null;
+        setRestTimeLeft(null);
+        alertService.playBeep();
+        alertService.vibrateDone();
+      } else {
+        const remainingSecs = Math.ceil(remainingMs / 1000);
+        setRestTimeLeft(remainingSecs);
+
+        if (remainingSecs <= 5 && lastAlertedSecondRef.current !== remainingSecs) {
+          lastAlertedSecondRef.current = remainingSecs;
+          alertService.playBeep();
+          alertService.vibrateTick();
+        }
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    syncTimersWithClock();
+    const interval = setInterval(syncTimersWithClock, 250);
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        syncTimersWithClock();
+      } else if (nextState === 'background' || nextState === 'inactive') {
+        flushDraftNow();
+      }
+    });
+
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [syncTimersWithClock, flushDraftNow]);
 
   const formatElapsed = (seconds: number) => {
     const hrs = Math.floor(seconds / 3600);
@@ -167,51 +244,67 @@ export default function WorkoutSessionScreen() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Timer de Descanso com Alerta Offline
-  useEffect(() => {
-    if (restTimeLeft === null) {
-      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-      return;
-    }
-
-    if (restTimeLeft <= 0) {
-      alertService.playBeep();
-      alertService.vibrateDone();
-
-      setRestTimeLeft(null);
-      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-      return;
-    }
-
-    if (restTimeLeft <= 5) {
-      alertService.playBeep();
-      alertService.vibrateTick();
-    }
-
-    restIntervalRef.current = setInterval(() => {
-      setRestTimeLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
-    }, 1000);
-
-    return () => {
-      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-    };
-  }, [restTimeLeft]);
-
   const startRestTimer = (seconds: number) => {
     const fallbackRest = settingsService.getSettings().defaultRestSeconds || 60;
     const timeToSet = seconds > 0 ? seconds : fallbackRest;
+    restEndAtMsRef.current = Date.now() + timeToSet * 1000;
+    lastAlertedSecondRef.current = null;
     setRestTimeLeft(timeToSet);
   };
 
   const addRestTime = (secondsToAdd: number) => {
-    setRestTimeLeft((prev) => (prev !== null ? prev + secondsToAdd : secondsToAdd));
+    const now = Date.now();
+    const baseEnd =
+      restEndAtMsRef.current !== null && restEndAtMsRef.current > now
+        ? restEndAtMsRef.current
+        : now;
+    const updatedEnd = baseEnd + secondsToAdd * 1000;
+    restEndAtMsRef.current = updatedEnd;
+
+    const remainingSecs = Math.max(1, Math.ceil((updatedEnd - now) / 1000));
+    if (remainingSecs > 5) {
+      lastAlertedSecondRef.current = null;
+    }
+    setRestTimeLeft(remainingSecs);
   };
 
   const cancelRestTimer = () => {
+    restEndAtMsRef.current = null;
+    lastAlertedSecondRef.current = null;
     setRestTimeLeft(null);
   };
 
-  // Carregar Dados da Rotina + Recordes Pessoais (PRs) + Última Sessão
+  // Monta e persiste o rascunho automaticamente (debounced + snapshot atualizado)
+  useEffect(() => {
+    if (!routine || !hasHydratedDraftRef.current || isFinalizedOrDiscardedRef.current) {
+      return;
+    }
+
+    const payload: WorkoutDraftPayload = {
+      unit: weightUnit,
+      sessionLogs,
+      restEndAtMs: restEndAtMsRef.current,
+    };
+
+    const snapshot = {
+      routineId: routine.id,
+      routineName: routine.name,
+      startedAtMs: startedAtMsRef.current,
+      draftJson: JSON.stringify(payload),
+    };
+
+    latestDraftSnapshotRef.current = snapshot;
+
+    const timeout = setTimeout(() => {
+      if (!isFinalizedOrDiscardedRef.current) {
+        localDbService.saveActiveWorkoutDraft(snapshot);
+      }
+    }, 400);
+
+    return () => clearTimeout(timeout);
+  }, [routine, sessionLogs, weightUnit, restTimeLeft]);
+
+  // Carregar Dados da Rotina + Restaurar Rascunho (se existir) + PRs + Última Sessão
   const loadRoutineData = useCallback(() => {
     if (!routineId) return;
     try {
@@ -236,8 +329,98 @@ export default function WorkoutSessionScreen() {
         setExercisePRs(prMap);
         setLastPerformances(prevPerfMap);
 
+        // Verifica se há um rascunho salvo no SQLite
+        let restoredLogs: { [key: number]: DraftSetItem[] } | null = null;
+        if (!hasHydratedDraftRef.current) {
+          const existingDraft = localDbService.getActiveWorkoutDraft();
+
+          if (existingDraft && existingDraft.routineId === routineId) {
+            try {
+              const parsed = JSON.parse(existingDraft.draftJson) as WorkoutDraftPayload;
+              if (parsed && typeof parsed.sessionLogs === 'object') {
+                startedAtMsRef.current = existingDraft.startedAtMs;
+                setElapsedSeconds(
+                  Math.max(0, Math.floor((Date.now() - existingDraft.startedAtMs) / 1000))
+                );
+
+                // Restaura timer de descanso caso ainda não tenha expirado
+                if (
+                  typeof parsed.restEndAtMs === 'number' &&
+                  parsed.restEndAtMs > Date.now()
+                ) {
+                  restEndAtMsRef.current = parsed.restEndAtMs;
+                  setRestTimeLeft(
+                    Math.max(1, Math.ceil((parsed.restEndAtMs - Date.now()) / 1000))
+                  );
+                }
+
+                const draftUnit: WeightUnit = parsed.unit === 'lb' ? 'lb' : 'kg';
+                const convertedRestored: { [key: number]: DraftSetItem[] } = {};
+
+                for (const [exIdStr, sets] of Object.entries(parsed.sessionLogs)) {
+                  if (!Array.isArray(sets)) continue;
+                  convertedRestored[Number(exIdStr)] = sets.map((s, idx) => {
+                    let weightStr = String(s.weight_kg ?? '0');
+                    if (draftUnit !== prefs.weightUnit) {
+                      const num = parseFloat(weightStr.replace(',', '.'));
+                      if (Number.isFinite(num) && num > 0) {
+                        const inKg = settingsService.fromDisplayWeight(num, draftUnit);
+                        weightStr = String(
+                          settingsService.toDisplayWeight(inKg, prefs.weightUnit)
+                        );
+                      }
+                    }
+
+                    return {
+                      set_number: Number(s.set_number) || idx + 1,
+                      reps_completed: String(s.reps_completed ?? '10'),
+                      weight_kg: weightStr,
+                      set_type:
+                        s.set_type === 'warmup' ||
+                        s.set_type === 'dropset' ||
+                        s.set_type === 'failure'
+                          ? s.set_type
+                          : 'normal',
+                      completed: Boolean(s.completed),
+                    };
+                  });
+                }
+
+                restoredLogs = convertedRestored;
+              }
+            } catch (parseErr) {
+              console.warn('Rascunho inválido ignorado:', parseErr);
+              localDbService.clearActiveWorkoutDraft();
+            }
+          } else if (existingDraft && existingDraft.routineId !== routineId) {
+            // Existe um treino não finalizado de outra rotina
+            Alert.alert(
+              'Treino em Andamento',
+              `Você possui um treino não finalizado de "${existingDraft.routineName}". Deseja retomá-lo ou descartá-lo para iniciar "${data.name}"?`,
+              [
+                {
+                  text: 'Retomar Anterior',
+                  onPress: () => {
+                    isFinalizedOrDiscardedRef.current = true;
+                    router.replace(`/workout/${existingDraft.routineId}`);
+                  },
+                },
+                {
+                  text: 'Iniciar Este Treino',
+                  style: 'destructive',
+                  onPress: () => {
+                    localDbService.clearActiveWorkoutDraft();
+                    hasHydratedDraftRef.current = true;
+                  },
+                },
+              ]
+            );
+          }
+        }
+
         setSessionLogs((prevLogs) => {
-          const updatedLogs: { [key: number]: any[] } = { ...prevLogs };
+          const baseLogs = restoredLogs ?? prevLogs;
+          const updatedLogs: { [key: number]: DraftSetItem[] } = { ...baseLogs };
 
           data.exercises.forEach((ex) => {
             const setsCount = ex.target_sets || 3;
@@ -247,11 +430,11 @@ export default function WorkoutSessionScreen() {
               if (existingSets.length < setsCount) {
                 const diff = setsCount - existingSets.length;
                 const lastWeight = existingSets[existingSets.length - 1]?.weight_kg || '0';
-                const extraSets = Array.from({ length: diff }, (_, i) => ({
+                const extraSets: DraftSetItem[] = Array.from({ length: diff }, (_, i) => ({
                   set_number: existingSets.length + i + 1,
                   reps_completed: ex.target_reps || '10',
                   weight_kg: lastWeight,
-                  set_type: 'normal' as SetType,
+                  set_type: 'normal',
                   completed: false,
                 }));
                 updatedLogs[ex.exercise_id] = [...existingSets, ...extraSets];
@@ -263,7 +446,7 @@ export default function WorkoutSessionScreen() {
                 set_number: index + 1,
                 reps_completed: ex.target_reps || '10',
                 weight_kg: '0',
-                set_type: 'normal' as SetType,
+                set_type: 'normal',
                 completed: false,
               }));
             }
@@ -271,17 +454,78 @@ export default function WorkoutSessionScreen() {
 
           return updatedLogs;
         });
+
+        hasHydratedDraftRef.current = true;
       }
     } catch (error) {
       console.error('Erro ao carregar dados do treino:', error);
     } finally {
       setLoading(false);
     }
-  }, [routineId]);
+  }, [routineId, router]);
 
   useEffect(() => {
     loadRoutineData();
   }, [loadRoutineData]);
+
+  // Confirmação ao sair da tela de treino (Salvar Rascunho vs. Descartar)
+  const handleRequestExit = useCallback(() => {
+    if (isFinalizedOrDiscardedRef.current) {
+      router.back();
+      return;
+    }
+
+    const hasAnyCompletedSet = Object.values(sessionLogs).some((sets) =>
+      sets.some((s) => s.completed)
+    );
+    const hasAnyEnteredWeight = Object.values(sessionLogs).some((sets) =>
+      sets.some((s) => {
+        const w = parseFloat(String(s.weight_kg ?? '0').replace(',', '.'));
+        return Number.isFinite(w) && w > 0;
+      })
+    );
+
+    if (!hasAnyCompletedSet && !hasAnyEnteredWeight) {
+      isFinalizedOrDiscardedRef.current = true;
+      localDbService.clearActiveWorkoutDraft();
+      router.back();
+      return;
+    }
+
+    Alert.alert(
+      'Sair do Treino',
+      'Deseja manter o progresso salvo para retomar depois ou descartar este treino?',
+      [
+        { text: 'Continuar Treinando', style: 'cancel' },
+        {
+          text: 'Salvar e Sair',
+          onPress: () => {
+            flushDraftNow();
+            router.back();
+          },
+        },
+        {
+          text: 'Descartar Treino',
+          style: 'destructive',
+          onPress: () => {
+            isFinalizedOrDiscardedRef.current = true;
+            restEndAtMsRef.current = null;
+            localDbService.clearActiveWorkoutDraft();
+            router.back();
+          },
+        },
+      ]
+    );
+  }, [sessionLogs, flushDraftNow, router]);
+
+  // Intercepta o botão voltar físico/gesto do Android
+  useEffect(() => {
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleRequestExit();
+      return true;
+    });
+    return () => backSub.remove();
+  }, [handleRequestExit]);
 
   const handleOpenExerciseDetail = (ex: RoutineExercise) => {
     const fullExercise = localDbService.getExerciseById(ex.exercise_id);
@@ -300,6 +544,11 @@ export default function WorkoutSessionScreen() {
     setPlateCalcTarget(null);
     setPlateCalcWeight(weightUnit === 'lb' ? 135 : 60);
     setPlateCalcVisible(true);
+  };
+
+  const prOrDefault = (exerciseId: number) => {
+    const pr = exercisePRs[exerciseId] || 0;
+    return pr > 0 ? pr : 40;
   };
 
   const handleOpenExercisePlateCalc = (ex: RoutineExercise) => {
@@ -323,11 +572,6 @@ export default function WorkoutSessionScreen() {
     });
     setPlateCalcWeight(currentWeight > 0 ? currentWeight : fallbackDisplay);
     setPlateCalcVisible(true);
-  };
-
-  const prOrDefault = (exerciseId: number) => {
-    const pr = exercisePRs[exerciseId] || 0;
-    return pr > 0 ? pr : 40;
   };
 
   const handleApplyPlateWeight = (totalWeight: number) => {
@@ -445,7 +689,12 @@ export default function WorkoutSessionScreen() {
     }
   };
 
-  const updateSetLog = (exerciseId: number, setIndex: number, field: string, value: string) => {
+  const updateSetLog = (
+    exerciseId: number,
+    setIndex: number,
+    field: 'weight_kg' | 'reps_completed',
+    value: string
+  ) => {
     setSessionLogs((prev) => {
       const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
       current[setIndex] = { ...current[setIndex], [field]: value };
@@ -550,18 +799,26 @@ export default function WorkoutSessionScreen() {
     }
 
     try {
-      const endTime = new Date().toISOString();
+      const startTimeIso = new Date(startedAtMsRef.current).toISOString();
+      const endTimeIso = new Date().toISOString();
+
+      isFinalizedOrDiscardedRef.current = true;
+      restEndAtMsRef.current = null;
+
+      // saveWorkoutSession grava a sessão e limpa active_workout_draft na mesma transação
       localDbService.saveWorkoutSession(
         routine.id,
         routine.name,
-        startTime,
-        endTime,
+        startTimeIso,
+        endTimeIso,
         flattenedLogs
       );
+
       Alert.alert('Treino Concluído! 🎉', 'Sua sessão foi registrada no histórico.', [
         { text: 'OK', onPress: () => router.replace('/') },
       ]);
     } catch (error) {
+      isFinalizedOrDiscardedRef.current = false;
       console.error('Erro ao salvar sessão:', error);
       Alert.alert('Erro', 'Não foi possível registrar o treino.');
     }
@@ -579,7 +836,7 @@ export default function WorkoutSessionScreen() {
     <View style={styles.container}>
       {/* Cabeçalho */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={handleRequestExit}>
           <Ionicons name="close" size={28} color="#FFFFFF" />
         </TouchableOpacity>
 

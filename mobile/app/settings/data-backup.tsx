@@ -69,7 +69,7 @@ export default function DataBackupScreen() {
     }
   };
 
-  // 2. Importa arquivo JSON (com fallback para backups sem unidades/fórmula de 1RM)
+  // 2. Importa arquivo JSON de forma transacional (preserva dados atuais em caso de erro)
   const handleImportBackup = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -92,8 +92,8 @@ export default function DataBackupScreen() {
             text: 'Restaurar',
             style: 'destructive',
             onPress: () => {
-              const success = localDbService.importDatabaseJSON(parsedData);
-              if (success) {
+              const importResult = localDbService.importDatabaseJSON(parsedData);
+              if (importResult.success) {
                 const rawSettings = parsedData?.settings;
                 if (rawSettings && typeof rawSettings === 'object') {
                   settingsService.updateSettings({
@@ -141,8 +141,9 @@ export default function DataBackupScreen() {
                 Alert.alert('Sucesso! 🎉', 'O backup foi restaurado no seu dispositivo.');
               } else {
                 Alert.alert(
-                  'Erro',
-                  'O arquivo selecionado não contém um formato de backup válido.'
+                  'Erro na Importação',
+                  importResult.error ||
+                    'O arquivo selecionado não contém um formato de backup válido.'
                 );
               }
             },
@@ -151,7 +152,7 @@ export default function DataBackupScreen() {
       );
     } catch (error) {
       console.error('Erro ao importar backup:', error);
-      Alert.alert('Erro', 'Falha ao ler o arquivo de backup selecionado.');
+      Alert.alert('Erro', 'Falha ao ler o arquivo JSON de backup selecionado.');
     }
   };
 
