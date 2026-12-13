@@ -6,27 +6,31 @@ node_modules/
 .expo-shared/
 dist/
 web-build/
-expo-env.d.ts
 .metro-health-check*
+expo-env.d.ts
 
-# Pastas Nativas (Prebuild / CNG) e Binários
-/android
-/ios
+# Pastas Nativas Geradas (Prebuild) e Binários/Assinaturas
+android/
+ios/
 *.apk
 *.aab
 *.ipa
-*.orig.*
-
-# Chaves e Certificados de Assinatura
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
 *.mobileprovision
+*.orig.*
 
 # TypeScript & Caches
 *.tsbuildinfo
 .cache/
+
+# Python (Legado / Scripts)
+__pycache__/
+*.py[cod]
+*.pyc
 
 # Variáveis de Ambiente
 .env
@@ -44,6 +48,8 @@ yarn-debug.*
 yarn-error.*
 pnpm-debug.log*
 
-# Sistema Operacional
+# Sistema Operacional e Editor (Windows / macOS / VS Code)
 .DS_Store
 Thumbs.db
+desktop.ini
+.vscode/

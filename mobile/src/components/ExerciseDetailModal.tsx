@@ -5,13 +5,10 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  TextInput,
   ScrollView,
-  Alert,
-  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Exercise, localDbService } from '../services/localDbService';
+import { Exercise } from '../services/localDbService';
 import { MuscleGroupIcon } from './MuscleGroupIcon';
 import { ExerciseMediaPreview } from './ExerciseMediaPreview';
 
@@ -21,46 +18,22 @@ interface ExerciseDetailModalProps {
   onGifUpdated?: () => void;
 }
 
-type DetailTab = 'overview' | 'instructions' | 'gif';
+type DetailTab = 'overview' | 'instructions';
 
 export function ExerciseDetailModal({
   exercise,
   onClose,
-  onGifUpdated,
 }: ExerciseDetailModalProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [contentFit, setContentFit] = useState<'contain' | 'cover'>('contain');
-  const [gifInput, setGifInput] = useState('');
-  const [currentGifUrl, setCurrentGifUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!exercise) return;
     setActiveTab('overview');
     setContentFit('contain');
-    const latest = localDbService.getExerciseById(exercise.id);
-    const savedUrl = latest?.gif_url ?? exercise.gif_url ?? null;
-    setCurrentGifUrl(savedUrl);
-    setGifInput(savedUrl || '');
   }, [exercise]);
 
   if (!exercise) return null;
-
-  const handleSaveGif = () => {
-    const trimmed = gifInput.trim();
-    const ok = localDbService.updateExerciseGif(exercise.id, trimmed || null);
-    if (ok) {
-      setCurrentGifUrl(trimmed || null);
-      onGifUpdated?.();
-      Alert.alert(
-        'GIF Atualizado',
-        trimmed
-          ? 'O GIF personalizado foi vinculado a este exercício.'
-          : 'GIF personalizado removido. Animação padrão do catálogo restaurada.'
-      );
-    } else {
-      Alert.alert('Erro', 'Não foi possível salvar o link do GIF.');
-    }
-  };
 
   return (
     <Modal
@@ -75,7 +48,6 @@ export function ExerciseDetailModal({
             exerciseId={exercise.id}
             exerciseName={exercise.name}
             category={exercise.category}
-            gifUrl={currentGifUrl}
             variant="stage"
             contentFit={contentFit}
           />
@@ -83,17 +55,6 @@ export function ExerciseDetailModal({
           <View style={styles.topControls}>
             <TouchableOpacity style={styles.circleBtn} onPress={onClose}>
               <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.circleBtn}
-              onPress={() => setActiveTab('gif')}
-            >
-              <Ionicons
-                name={currentGifUrl ? 'film' : 'link-outline'}
-                size={20}
-                color={currentGifUrl ? '#00ff00' : '#FFFFFF'}
-              />
             </TouchableOpacity>
           </View>
 
@@ -155,15 +116,6 @@ export function ExerciseDetailModal({
                 INSTRUÇÕES
               </Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.tabBtn, activeTab === 'gif' && styles.tabBtnActive]}
-              onPress={() => setActiveTab('gif')}
-            >
-              <Text style={[styles.tabText, activeTab === 'gif' && styles.tabTextActive]}>
-                GIF
-              </Text>
-            </TouchableOpacity>
           </View>
 
           <ScrollView
@@ -203,47 +155,6 @@ export function ExerciseDetailModal({
                     ? exercise.instructions
                     : '1. Posicione-se com postura estável e escápulas encaixadas.\n2. Execute a fase concêntrica com controle.\n3. Retorne devagar mantendo tensão no músculo alvo.'}
                 </Text>
-              </View>
-            )}
-
-            {activeTab === 'gif' && (
-              <View>
-                <Text style={styles.sectionHeader}>GIF PERSONALIZADO (OPCIONAL)</Text>
-                <Text style={styles.gifHelperText}>
-                  Este exercício já utiliza a animação embutida do aplicativo. Caso queira
-                  substituir por uma URL externa, cole o link abaixo:
-                </Text>
-
-                <TextInput
-                  style={styles.gifInput}
-                  placeholder="https://exemplo.com/exercicio.gif"
-                  placeholderTextColor="#64748B"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={gifInput}
-                  onChangeText={setGifInput}
-                />
-
-                <View style={styles.gifActionsRow}>
-                  {Boolean(currentGifUrl) && (
-                    <TouchableOpacity
-                      style={styles.clearGifBtn}
-                      onPress={() => {
-                        setGifInput('');
-                        localDbService.updateExerciseGif(exercise.id, null);
-                        setCurrentGifUrl(null);
-                        onGifUpdated?.();
-                      }}
-                    >
-                      <Text style={styles.clearGifText}>Restaurar Padrão</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <TouchableOpacity style={styles.saveGifBtn} onPress={handleSaveGif}>
-                    <Ionicons name="checkmark" size={18} color="#000000" />
-                    <Text style={styles.saveGifText}>Salvar URL</Text>
-                  </TouchableOpacity>
-                </View>
               </View>
             )}
           </ScrollView>
@@ -397,36 +308,4 @@ const styles = StyleSheet.create({
     borderColor: '#1E293B',
   },
   instructionsText: { color: '#E2E8F0', fontSize: 14, lineHeight: 22 },
-
-  gifHelperText: { color: '#94A3B8', fontSize: 12, lineHeight: 18, marginBottom: 12 },
-  gifInput: {
-    backgroundColor: '#121824',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#334155',
-    paddingHorizontal: 12,
-    height: 46,
-    color: '#FFFFFF',
-    fontSize: 13,
-  },
-  gifActionsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  clearGifBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#1E293B',
-    justifyContent: 'center',
-  },
-  clearGifText: { color: '#FF3B30', fontSize: 13, fontWeight: 'bold' },
-  saveGifBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#00ff00',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  saveGifText: { color: '#000000', fontSize: 14, fontWeight: 'bold' },
 });
