@@ -175,7 +175,6 @@ export function ExerciseMediaPreview({
   exerciseId,
   exerciseName,
   category,
-  gifUrl,
   variant = 'thumbnail',
   contentFit = 'contain',
 }: ExerciseMediaPreviewProps) {
@@ -189,41 +188,30 @@ export function ExerciseMediaPreview({
 
     let nameToLookup = exerciseName;
 
-    // 1. Verifica registro no SQLite (GIF customizado salvo pelo usuário)
-    if (exerciseId) {
+    if (!nameToLookup && exerciseId) {
       const found = localDbService.getExerciseById(exerciseId);
-      if (found?.gif_url && found.gif_url.trim().length > 0) {
-        setResolvedSource({ uri: found.gif_url.trim() });
-        return;
-      }
-      if (!nameToLookup && found?.name) {
+      if (found?.name) {
         nameToLookup = found.name;
       }
     }
 
-    // 2. Busca o asset 100% embutido no pacote do aplicativo (assets/exercises/*.webp)
+    // Busca exclusivamente o asset 100% embutido no pacote do aplicativo (assets/exercises/*.webp)
     if (nameToLookup && EXERCISE_MEDIA_MAP[nameToLookup]) {
       const bundledSource = EXERCISE_MEDIA_MAP[nameToLookup];
       setResolvedSource(bundledSource as React.ComponentProps<typeof ExpoImage>['source']);
       return;
     }
 
-    // 3. Fallback caso gifUrl tenha sido passado via prop
-    if (gifUrl && gifUrl.trim().length > 0) {
-      setResolvedSource({ uri: gifUrl.trim() });
-      return;
-    }
-
     setResolvedSource(null);
-  }, [exerciseId, exerciseName, gifUrl]);
+  }, [exerciseId, exerciseName]);
 
   const isThumbnail = variant === 'thumbnail';
-  const showBundledOrCustomMedia = Boolean(resolvedSource && !imgError);
+  const showBundledMedia = Boolean(resolvedSource && !imgError);
 
   return (
     <View style={isThumbnail ? styles.thumbWrapper : styles.stageWrapper}>
       <View style={isThumbnail ? styles.thumbWhiteCard : styles.stageWhiteCard}>
-        {showBundledOrCustomMedia ? (
+        {showBundledMedia ? (
           <ExpoImage
             source={resolvedSource!}
             style={styles.mediaFill}

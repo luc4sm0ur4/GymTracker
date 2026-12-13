@@ -1,6 +1,5 @@
 # Dependências
 node_modules/
-scripts/
 
 # Expo & Metro Bundler
 .expo/
@@ -17,6 +16,7 @@ ios/
 *.aab
 *.ipa
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
@@ -26,6 +26,11 @@ ios/
 # TypeScript & Caches
 *.tsbuildinfo
 .cache/
+
+# Python (Legado / Scripts)
+__pycache__/
+*.py[cod]
+*.pyc
 
 # Variáveis de Ambiente
 .env
