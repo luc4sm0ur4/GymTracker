@@ -5,11 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Alert,
   ActivityIndicator,
-  Modal,
-  AppState,
   BackHandler,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
@@ -23,50 +20,16 @@ import {
   SetType,
 } from '../../src/services/localDbService';
 import { settingsService, WeightUnit } from '../../src/services/settingsService';
-import { alertService } from '../../src/services/alertService';
-import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
+import { useWorkoutTimers } from '../../src/hooks/useWorkoutTimers';
+import {
+  WorkoutExerciseCard,
+  DraftSetItem,
+} from '../../src/components/workout/WorkoutExerciseCard';
+import { EditRoutineExerciseModal } from '../../src/components/workout/EditRoutineExerciseModal';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { PlateCalculatorModal } from '../../src/components/PlateCalculatorModal';
 
 const SET_TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'dropset', 'failure'];
-
-const SET_TYPE_STYLE: Record<
-  SetType,
-  { short: string; color: string; bg: string; border: string }
-> = {
-  normal: {
-    short: 'N',
-    color: '#FFFFFF',
-    bg: 'transparent',
-    border: 'transparent',
-  },
-  warmup: {
-    short: 'W',
-    color: '#F59E0B',
-    bg: 'rgba(245, 158, 11, 0.16)',
-    border: '#F59E0B',
-  },
-  dropset: {
-    short: 'D',
-    color: '#A855F7',
-    bg: 'rgba(168, 85, 247, 0.16)',
-    border: '#A855F7',
-  },
-  failure: {
-    short: 'F',
-    color: '#EF4444',
-    bg: 'rgba(239, 68, 68, 0.16)',
-    border: '#EF4444',
-  },
-};
-
-interface DraftSetItem {
-  set_number: number;
-  reps_completed: string;
-  weight_kg: string;
-  set_type: SetType;
-  completed: boolean;
-}
 
 interface WorkoutDraftPayload {
   unit: WeightUnit;
@@ -74,10 +37,72 @@ interface WorkoutDraftPayload {
   restEndAtMs?: number | null;
 }
 
+interface RestTimerBarProps {
+  restTimeLeft: number;
+  onAddTime: (seconds: number) => void;
+  onCancel: () => void;
+}
+
+function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) {
+  const minutes = Math.floor(restTimeLeft / 60);
+  const seconds = restTimeLeft % 60;
+  const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: 16,
+        right: 16,
+        bottom: 24,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#121824',
+        borderWidth: 1,
+        borderColor: '#334155',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+      }}
+    >
+      <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: 'bold' }}>
+        DESCANSO
+      </Text>
+      <Text style={{ color: '#00ff00', fontSize: 20, fontWeight: 'bold' }}>
+        {formattedTime}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TouchableOpacity
+          onPress={() => onAddTime(15)}
+          style={{
+            backgroundColor: '#1E293B',
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 8,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>+15s</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={onCancel}
+          style={{
+            backgroundColor: '#1E293B',
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 8,
+          }}
+        >
+          <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>Fechar</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
 export default function WorkoutSessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-
   const routineId = parseInt(Array.isArray(id) ? id[0] : id || '0', 10);
 
   const [routine, setRoutine] = useState<Routine | null>(null);
@@ -86,11 +111,6 @@ export default function WorkoutSessionScreen() {
     () => settingsService.getSettings().weightUnit
   );
   const activeUnitRef = useRef<WeightUnit>(weightUnit);
-
-  // Referências de tempo real (Date.now()) para precisão mesmo em segundo plano
-  const startedAtMsRef = useRef<number>(Date.now());
-  const restEndAtMsRef = useRef<number | null>(null);
-  const lastAlertedSecondRef = useRef<number | null>(null);
 
   // Controle de ciclo de vida do rascunho
   const hasHydratedDraftRef = useRef(false);
@@ -102,24 +122,15 @@ export default function WorkoutSessionScreen() {
     draftJson: string;
   } | null>(null);
 
-  // RECORDES PESSOAIS (PRs): { [exercise_id]: carga_maxima_em_kg }
+  // Recordes pessoais e última sessão
   const [exercisePRs, setExercisePRs] = useState<{ [key: number]: number }>({});
-
-  // HISTÓRICO DA ÚLTIMA SESSÃO POR EXERCÍCIO: { [exercise_id]: ExerciseLog[] }
   const [lastPerformances, setLastPerformances] = useState<{
     [key: number]: ExerciseLog[];
   }>({});
 
-  // --- CRONÔMETRO GERAL DO TREINO ---
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  // --- TIMER DE DESCANSO ---
-  const [restTimeLeft, setRestTimeLeft] = useState<number | null>(null);
-
-  // --- MODAL DE DETALHES / EXECUÇÃO DO EXERCÍCIO ---
+  // Modais
   const [inspectExercise, setInspectExercise] = useState<Exercise | null>(null);
-
-  // --- CALCULADORA DE ANILHAS ---
+  const [editingExercise, setEditingExercise] = useState<RoutineExercise | null>(null);
   const [plateCalcVisible, setPlateCalcVisible] = useState(false);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number>(60);
   const [plateCalcTarget, setPlateCalcTarget] = useState<{
@@ -128,13 +139,6 @@ export default function WorkoutSessionScreen() {
     setIndex: number;
   } | null>(null);
 
-  // --- MODAL DE EDIÇÃO DO EXERCÍCIO ---
-  const [editingExercise, setEditingExercise] = useState<RoutineExercise | null>(null);
-  const [editSets, setEditSets] = useState('3');
-  const [editReps, setEditReps] = useState('10');
-  const [editRest, setEditRest] = useState('60');
-
-  // Estrutura dos logs do treino
   const [sessionLogs, setSessionLogs] = useState<{ [key: number]: DraftSetItem[] }>({});
 
   const flushDraftNow = useCallback(() => {
@@ -143,6 +147,19 @@ export default function WorkoutSessionScreen() {
     if (!latestDraftSnapshotRef.current) return;
     localDbService.saveActiveWorkoutDraft(latestDraftSnapshotRef.current);
   }, []);
+
+  const {
+    elapsedSeconds,
+    restTimeLeft,
+    startedAtMsRef,
+    restEndAtMsRef,
+    startRestTimer,
+    addRestTime,
+    cancelRestTimer,
+    restoreTimersFromDraft,
+    clearRestReference,
+    formatElapsed,
+  } = useWorkoutTimers({ onAppBackground: flushDraftNow });
 
   // Sincroniza unidade de carga caso o usuário altere nas Configurações durante o treino
   useFocusEffect(
@@ -179,102 +196,7 @@ export default function WorkoutSessionScreen() {
     }, [])
   );
 
-  // Pré-carrega o áudio local do temporizador
-  useEffect(() => {
-    alertService.preload();
-  }, []);
-
-  // Sincronização determinística de ambos os timers via relógio real (Date.now())
-  const syncTimersWithClock = useCallback(() => {
-    const now = Date.now();
-
-    // 1. Cronômetro geral do treino
-    const elapsed = Math.max(0, Math.floor((now - startedAtMsRef.current) / 1000));
-    setElapsedSeconds(elapsed);
-
-    // 2. Timer de descanso em andamento
-    if (restEndAtMsRef.current !== null) {
-      const remainingMs = restEndAtMsRef.current - now;
-
-      if (remainingMs <= 0) {
-        restEndAtMsRef.current = null;
-        lastAlertedSecondRef.current = null;
-        setRestTimeLeft(null);
-        alertService.playBeep();
-        alertService.vibrateDone();
-      } else {
-        const remainingSecs = Math.ceil(remainingMs / 1000);
-        setRestTimeLeft(remainingSecs);
-
-        if (remainingSecs <= 5 && lastAlertedSecondRef.current !== remainingSecs) {
-          lastAlertedSecondRef.current = remainingSecs;
-          alertService.playBeep();
-          alertService.vibrateTick();
-        }
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    syncTimersWithClock();
-    const interval = setInterval(syncTimersWithClock, 250);
-
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        syncTimersWithClock();
-      } else if (nextState === 'background' || nextState === 'inactive') {
-        flushDraftNow();
-      }
-    });
-
-    return () => {
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [syncTimersWithClock, flushDraftNow]);
-
-  const formatElapsed = (seconds: number) => {
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-
-    if (hrs > 0) {
-      return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    }
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  const startRestTimer = (seconds: number) => {
-    const fallbackRest = settingsService.getSettings().defaultRestSeconds || 60;
-    const timeToSet = seconds > 0 ? seconds : fallbackRest;
-    restEndAtMsRef.current = Date.now() + timeToSet * 1000;
-    lastAlertedSecondRef.current = null;
-    setRestTimeLeft(timeToSet);
-  };
-
-  const addRestTime = (secondsToAdd: number) => {
-    const now = Date.now();
-    const baseEnd =
-      restEndAtMsRef.current !== null && restEndAtMsRef.current > now
-        ? restEndAtMsRef.current
-        : now;
-    const updatedEnd = baseEnd + secondsToAdd * 1000;
-    restEndAtMsRef.current = updatedEnd;
-
-    const remainingSecs = Math.max(1, Math.ceil((updatedEnd - now) / 1000));
-    if (remainingSecs > 5) {
-      lastAlertedSecondRef.current = null;
-    }
-    setRestTimeLeft(remainingSecs);
-  };
-
-  const cancelRestTimer = () => {
-    restEndAtMsRef.current = null;
-    lastAlertedSecondRef.current = null;
-    setRestTimeLeft(null);
-  };
-
-  // Monta e persiste o rascunho automaticamente (debounced + snapshot atualizado)
+  // Persiste o rascunho automaticamente (debounced + snapshot atualizado)
   useEffect(() => {
     if (!routine || !hasHydratedDraftRef.current || isFinalizedOrDiscardedRef.current) {
       return;
@@ -302,9 +224,9 @@ export default function WorkoutSessionScreen() {
     }, 400);
 
     return () => clearTimeout(timeout);
-  }, [routine, sessionLogs, weightUnit, restTimeLeft]);
+  }, [routine, sessionLogs, weightUnit, restTimeLeft, restEndAtMsRef, startedAtMsRef]);
 
-  // Carregar Dados da Rotina + Restaurar Rascunho (se existir) + PRs + Última Sessão
+  // Carrega dados da rotina, restaura rascunho ativo e busca PRs + última sessão
   const loadRoutineData = useCallback(() => {
     if (!routineId) return;
     try {
@@ -329,7 +251,6 @@ export default function WorkoutSessionScreen() {
         setExercisePRs(prMap);
         setLastPerformances(prevPerfMap);
 
-        // Verifica se há um rascunho salvo no SQLite
         let restoredLogs: { [key: number]: DraftSetItem[] } | null = null;
         if (!hasHydratedDraftRef.current) {
           const existingDraft = localDbService.getActiveWorkoutDraft();
@@ -338,21 +259,10 @@ export default function WorkoutSessionScreen() {
             try {
               const parsed = JSON.parse(existingDraft.draftJson) as WorkoutDraftPayload;
               if (parsed && typeof parsed.sessionLogs === 'object') {
-                startedAtMsRef.current = existingDraft.startedAtMs;
-                setElapsedSeconds(
-                  Math.max(0, Math.floor((Date.now() - existingDraft.startedAtMs) / 1000))
+                restoreTimersFromDraft(
+                  existingDraft.startedAtMs,
+                  parsed.restEndAtMs
                 );
-
-                // Restaura timer de descanso caso ainda não tenha expirado
-                if (
-                  typeof parsed.restEndAtMs === 'number' &&
-                  parsed.restEndAtMs > Date.now()
-                ) {
-                  restEndAtMsRef.current = parsed.restEndAtMs;
-                  setRestTimeLeft(
-                    Math.max(1, Math.ceil((parsed.restEndAtMs - Date.now()) / 1000))
-                  );
-                }
 
                 const draftUnit: WeightUnit = parsed.unit === 'lb' ? 'lb' : 'kg';
                 const convertedRestored: { [key: number]: DraftSetItem[] } = {};
@@ -393,7 +303,6 @@ export default function WorkoutSessionScreen() {
               localDbService.clearActiveWorkoutDraft();
             }
           } else if (existingDraft && existingDraft.routineId !== routineId) {
-            // Existe um treino não finalizado de outra rotina
             Alert.alert(
               'Treino em Andamento',
               `Você possui um treino não finalizado de "${existingDraft.routineName}". Deseja retomá-lo ou descartá-lo para iniciar "${data.name}"?`,
@@ -462,7 +371,7 @@ export default function WorkoutSessionScreen() {
     } finally {
       setLoading(false);
     }
-  }, [routineId, router]);
+  }, [routineId, router, restoreTimersFromDraft]);
 
   useEffect(() => {
     loadRoutineData();
@@ -509,16 +418,15 @@ export default function WorkoutSessionScreen() {
           style: 'destructive',
           onPress: () => {
             isFinalizedOrDiscardedRef.current = true;
-            restEndAtMsRef.current = null;
+            clearRestReference();
             localDbService.clearActiveWorkoutDraft();
             router.back();
           },
         },
       ]
     );
-  }, [sessionLogs, flushDraftNow, router]);
+  }, [sessionLogs, flushDraftNow, clearRestReference, router]);
 
-  // Intercepta o botão voltar físico/gesto do Android
   useEffect(() => {
     const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
       handleRequestExit();
@@ -529,26 +437,19 @@ export default function WorkoutSessionScreen() {
 
   const handleOpenExerciseDetail = (ex: RoutineExercise) => {
     const fullExercise = localDbService.getExerciseById(ex.exercise_id);
-    if (fullExercise) {
-      setInspectExercise(fullExercise);
-    } else {
-      setInspectExercise({
+    setInspectExercise(
+      fullExercise ?? {
         id: ex.exercise_id,
         name: ex.exercise_details.name,
         category: ex.exercise_details.category,
-      });
-    }
+      }
+    );
   };
 
   const handleOpenStandalonePlateCalc = () => {
     setPlateCalcTarget(null);
     setPlateCalcWeight(weightUnit === 'lb' ? 135 : 60);
     setPlateCalcVisible(true);
-  };
-
-  const prOrDefault = (exerciseId: number) => {
-    const pr = exercisePRs[exerciseId] || 0;
-    return pr > 0 ? pr : 40;
   };
 
   const handleOpenExercisePlateCalc = (ex: RoutineExercise) => {
@@ -559,10 +460,11 @@ export default function WorkoutSessionScreen() {
     const currentWeight =
       parseFloat(String(sets[targetIdx]?.weight_kg ?? '0').replace(',', '.')) || 0;
     const prevLogs = lastPerformances[ex.exercise_id] || [];
+    const pr = exercisePRs[ex.exercise_id] || 0;
     const fallbackWeightKg =
       prevLogs[targetIdx]?.weight_kg ||
       prevLogs[0]?.weight_kg ||
-      prOrDefault(ex.exercise_id);
+      (pr > 0 ? pr : 40);
     const fallbackDisplay = settingsService.toDisplayWeight(fallbackWeightKg, weightUnit);
 
     setPlateCalcTarget({
@@ -581,15 +483,11 @@ export default function WorkoutSessionScreen() {
 
     setSessionLogs((prev) => {
       const current = prev[exerciseId] ? [...prev[exerciseId]] : [];
-      const updated = current.map((set, idx) => {
-        if (idx === setIndex) {
-          return { ...set, weight_kg: strWeight };
-        }
-        if (idx > setIndex && !set.completed) {
-          return { ...set, weight_kg: strWeight };
-        }
-        return set;
-      });
+      const updated = current.map((set, idx) =>
+        idx === setIndex || (idx > setIndex && !set.completed)
+          ? { ...set, weight_kg: strWeight }
+          : set
+      );
       return { ...prev, [exerciseId]: updated };
     });
   };
@@ -599,11 +497,9 @@ export default function WorkoutSessionScreen() {
     setIndex: number,
     prevLog: ExerciseLog
   ) => {
-    const convertedWeight = settingsService.toDisplayWeight(
-      prevLog.weight_kg,
-      weightUnit
+    const weightStr = String(
+      settingsService.toDisplayWeight(prevLog.weight_kg, weightUnit)
     );
-    const weightStr = String(convertedWeight);
     const repsStr = String(prevLog.reps_completed);
 
     setSessionLogs((prev) => {
@@ -645,8 +541,7 @@ export default function WorkoutSessionScreen() {
   };
 
   const handleMoveExercise = (routineExerciseId: number, direction: 'up' | 'down') => {
-    const success = localDbService.moveRoutineExercise(routineId, routineExerciseId, direction);
-    if (success) {
+    if (localDbService.moveRoutineExercise(routineId, routineExerciseId, direction)) {
       loadRoutineData();
     }
   };
@@ -665,22 +560,19 @@ export default function WorkoutSessionScreen() {
     ]);
   };
 
-  const openEditModal = (ex: RoutineExercise) => {
-    setEditingExercise(ex);
-    setEditSets(String(ex.target_sets));
-    setEditReps(String(ex.target_reps));
-    setEditRest(String(ex.rest_time_seconds));
-  };
-
-  const handleSaveExerciseEdit = () => {
-    if (!editingExercise) return;
-
+  const handleSaveExerciseEdit = (
+    routineExerciseId: number,
+    sets: number,
+    reps: string,
+    restSeconds: number
+  ) => {
     try {
-      const sets = parseInt(editSets, 10) || 3;
-      const reps = editReps || '10';
-      const rest = parseInt(editRest, 10) || settingsService.getSettings().defaultRestSeconds;
-
-      localDbService.updateRoutineExerciseTarget(editingExercise.id, sets, reps, rest);
+      localDbService.updateRoutineExerciseTarget(
+        routineExerciseId,
+        sets,
+        reps,
+        restSeconds
+      );
       setEditingExercise(null);
       loadRoutineData();
     } catch (error) {
@@ -711,12 +603,9 @@ export default function WorkoutSessionScreen() {
       const rawWeight = String(sourceSet.weight_kg ?? '').trim();
       if (!rawWeight) return prev;
 
-      const updated = current.map((set, idx) => {
-        if (idx > setIndex && !set.completed) {
-          return { ...set, weight_kg: rawWeight };
-        }
-        return set;
-      });
+      const updated = current.map((set, idx) =>
+        idx > setIndex && !set.completed ? { ...set, weight_kg: rawWeight } : set
+      );
 
       return { ...prev, [exerciseId]: updated };
     });
@@ -803,9 +692,8 @@ export default function WorkoutSessionScreen() {
       const endTimeIso = new Date().toISOString();
 
       isFinalizedOrDiscardedRef.current = true;
-      restEndAtMsRef.current = null;
+      clearRestReference();
 
-      // saveWorkoutSession grava a sessão e limpa active_workout_draft na mesma transação
       localDbService.saveWorkoutSession(
         routine.id,
         routine.name,
@@ -871,7 +759,6 @@ export default function WorkoutSessionScreen() {
           restTimeLeft !== null && { paddingBottom: 110 },
         ]}
       >
-        {/* Legenda discreta dos Tipos de Série */}
         <View style={styles.setTypeLegendBar}>
           <Text style={styles.setTypeLegendHint}>Toque no nº da série:</Text>
           <Text style={styles.setTypeLegendItem}>
@@ -888,286 +775,43 @@ export default function WorkoutSessionScreen() {
           </Text>
         </View>
 
-        {routine.exercises.map((ex, exIndex) => {
-          const isFirst = exIndex === 0;
-          const isLast = exIndex === routine.exercises.length - 1;
-          const logs = sessionLogs[ex.exercise_id] || [];
-          const storedPrKg = exercisePRs[ex.exercise_id] || 0;
-
-          // Verifica se alguma série válida (não-aquecimento) superou o PR anterior
-          const bestSessionKg = logs.reduce((maxKg, s) => {
-            if (!s.completed || s.set_type === 'warmup') return maxKg;
-            const entered = parseFloat(String(s.weight_kg).replace(',', '.')) || 0;
-            const asKg = settingsService.fromDisplayWeight(entered, weightUnit);
-            return asKg > maxKg ? asKg : maxKg;
-          }, 0);
-
-          const isNewSessionPR = bestSessionKg > storedPrKg && bestSessionKg > 0;
-          const effectivePrKg = isNewSessionPR ? bestSessionKg : storedPrKg;
-          const prDisplay = settingsService.toDisplayWeight(effectivePrKg, weightUnit);
-          const prevSessionLogs = lastPerformances[ex.exercise_id] || [];
-
-          return (
-            <View key={ex.id} style={styles.exerciseCard}>
-              {/* Topo do Card */}
-              <View style={styles.exerciseHeader}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={styles.mediaThumbBtn}
-                  onPress={() => handleOpenExerciseDetail(ex)}
-                >
-                  <ExerciseMediaPreview
-                    exerciseId={ex.exercise_id}
-                    exerciseName={ex.exercise_details.name}
-                    category={ex.exercise_details.category || 'Peito'}
-                    variant="thumbnail"
-                  />
-                </TouchableOpacity>
-
-                <View style={styles.exerciseTitleBlock}>
-                  <Text style={styles.exerciseName}>{ex.exercise_details.name}</Text>
-
-                  {/* Categoria + Badge de PR + Botão da Calculadora de Anilhas */}
-                  <View style={styles.metaRow}>
-                    <Text style={styles.exerciseCategory}>
-                      {ex.exercise_details.category} • {ex.rest_time_seconds}s
-                    </Text>
-
-                    <View
-                      style={[
-                        styles.prBadge,
-                        isNewSessionPR && styles.prBadgeNew,
-                      ]}
-                    >
-                      <Ionicons
-                        name="trophy"
-                        size={11}
-                        color={isNewSessionPR ? '#00ff00' : '#FFD700'}
-                      />
-                      <Text
-                        style={[
-                          styles.prBadgeText,
-                          isNewSessionPR && { color: '#00ff00' },
-                        ]}
-                      >
-                        {isNewSessionPR
-                          ? `NOVO PR: ${prDisplay} ${weightUnit}`
-                          : `PR: ${prDisplay > 0 ? `${prDisplay} ${weightUnit}` : '—'}`}
-                      </Text>
-                    </View>
-
-                    <TouchableOpacity
-                      style={styles.cardCalcBadge}
-                      onPress={() => handleOpenExercisePlateCalc(ex)}
-                    >
-                      <Ionicons name="calculator-outline" size={12} color="#38BDF8" />
-                      <Text style={styles.cardCalcText}>Anilhas</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Ações do Exercício */}
-                <View style={styles.actionControlsGrid}>
-                  <View style={styles.actionRow}>
-                    <TouchableOpacity
-                      disabled={isFirst}
-                      onPress={() => handleMoveExercise(ex.id, 'up')}
-                      style={[styles.actionBtn, isFirst && styles.actionBtnDisabled]}
-                    >
-                      <Ionicons
-                        name="chevron-up"
-                        size={14}
-                        color={isFirst ? '#334155' : '#00ff00'}
-                      />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      disabled={isLast}
-                      onPress={() => handleMoveExercise(ex.id, 'down')}
-                      style={[styles.actionBtn, isLast && styles.actionBtnDisabled]}
-                    >
-                      <Ionicons
-                        name="chevron-down"
-                        size={14}
-                        color={isLast ? '#334155' : '#00ff00'}
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  <View style={styles.actionRow}>
-                    <TouchableOpacity
-                      style={styles.actionBtn}
-                      onPress={() => openEditModal(ex)}
-                    >
-                      <Ionicons name="create-outline" size={14} color="#00ff00" />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.actionBtn}
-                      onPress={() =>
-                        handleRemoveExercise(ex.id, ex.exercise_details.name)
-                      }
-                    >
-                      <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-
-              {/* Tabela de Séries */}
-              <View style={styles.setsTableHeader}>
-                <Text style={[styles.colLabel, { width: 34 }]}>SÉRIE</Text>
-                <Text style={[styles.colLabel, { width: 76 }]}>ANTERIOR</Text>
-                <Text style={[styles.colLabel, { flex: 1 }]}>
-                  {weightUnit.toUpperCase()}
-                </Text>
-                <Text style={[styles.colLabel, { flex: 1 }]}>REPS</Text>
-                <Text style={[styles.colLabel, { width: 36, textAlign: 'center' }]}>OK</Text>
-              </View>
-
-              {logs.map((set, setIndex) => {
-                const prevSetLog =
-                  prevSessionLogs[setIndex] ??
-                  (prevSessionLogs.length > 0
-                    ? prevSessionLogs[prevSessionLogs.length - 1]
-                    : undefined);
-
-                const prevDisplayWeight = prevSetLog
-                  ? settingsService.toDisplayWeight(prevSetLog.weight_kg, weightUnit)
-                  : 0;
-
-                const setType: SetType = set.set_type || 'normal';
-                const typeStyle = SET_TYPE_STYLE[setType];
-                const setIndicatorLabel =
-                  setType === 'normal' ? String(set.set_number) : typeStyle.short;
-
-                return (
-                  <View
-                    key={setIndex}
-                    style={[styles.setRow, set.completed && styles.setRowCompleted]}
-                  >
-                    <TouchableOpacity
-                      style={[
-                        styles.setTypeBtn,
-                        setType !== 'normal' && {
-                          backgroundColor: typeStyle.bg,
-                          borderColor: typeStyle.border,
-                        },
-                      ]}
-                      activeOpacity={0.7}
-                      onPress={() => cycleSetType(ex.exercise_id, setIndex)}
-                    >
-                      <Text
-                        style={[
-                          styles.setNumberText,
-                          { color: typeStyle.color },
-                        ]}
-                      >
-                        {setIndicatorLabel}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {prevSetLog ? (
-                      <TouchableOpacity
-                        style={styles.prevBadgeBtn}
-                        activeOpacity={0.7}
-                        onPress={() =>
-                          handleApplyPreviousSet(ex.exercise_id, setIndex, prevSetLog)
-                        }
-                      >
-                        <Text style={styles.prevBadgeText} numberOfLines={1}>
-                          {prevDisplayWeight}×{prevSetLog.reps_completed}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={styles.prevEmptyBox}>
-                        <Text style={styles.prevEmptyText}>—</Text>
-                      </View>
-                    )}
-
-                    <TextInput
-                      style={styles.setInput}
-                      keyboardType="decimal-pad"
-                      returnKeyType="done"
-                      selectTextOnFocus
-                      value={String(set.weight_kg)}
-                      onChangeText={(val) =>
-                        updateSetLog(ex.exercise_id, setIndex, 'weight_kg', val)
-                      }
-                      onEndEditing={() => propagateSetWeight(ex.exercise_id, setIndex)}
-                    />
-
-                    <TextInput
-                      style={styles.setInput}
-                      keyboardType="numeric"
-                      returnKeyType="done"
-                      selectTextOnFocus
-                      value={String(set.reps_completed)}
-                      onChangeText={(val) =>
-                        updateSetLog(ex.exercise_id, setIndex, 'reps_completed', val)
-                      }
-                    />
-
-                    <TouchableOpacity
-                      style={[styles.checkBtn, set.completed && styles.checkBtnActive]}
-                      onPress={() =>
-                        toggleSetCompleted(
-                          ex.exercise_id,
-                          setIndex,
-                          ex.rest_time_seconds
-                        )
-                      }
-                    >
-                      <Ionicons
-                        name="checkmark"
-                        size={16}
-                        color={set.completed ? '#000000' : '#64748B'}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-          );
-        })}
+        {routine.exercises.map((ex, exIndex) => (
+          <WorkoutExerciseCard
+            key={ex.id}
+            exercise={ex}
+            isFirst={exIndex === 0}
+            isLast={exIndex === routine.exercises.length - 1}
+            logs={sessionLogs[ex.exercise_id] || []}
+            storedPrKg={exercisePRs[ex.exercise_id] || 0}
+            prevSessionLogs={lastPerformances[ex.exercise_id] || []}
+            weightUnit={weightUnit}
+            onInspectExercise={handleOpenExerciseDetail}
+            onOpenPlateCalc={handleOpenExercisePlateCalc}
+            onMoveExercise={handleMoveExercise}
+            onRemoveExercise={handleRemoveExercise}
+            onOpenEditModal={setEditingExercise}
+            onCycleSetType={cycleSetType}
+            onApplyPreviousSet={handleApplyPreviousSet}
+            onUpdateSetLog={updateSetLog}
+            onPropagateSetWeight={propagateSetWeight}
+            onToggleSetCompleted={toggleSetCompleted}
+          />
+        ))}
       </ScrollView>
 
-      {/* CARD FLUTUANTE DO TIMER DE DESCANSO */}
       {restTimeLeft !== null && (
-        <View style={styles.restTimerBar}>
-          <View style={styles.restTimerInfo}>
-            <Ionicons name="hourglass-outline" size={22} color="#00ff00" />
-            <View>
-              <Text style={styles.restTimerTitle}>DESCANSO EM ANDAMENTO</Text>
-              <Text style={styles.restTimerValue}>
-                {Math.floor(restTimeLeft / 60).toString().padStart(2, '0')}:
-                {(restTimeLeft % 60).toString().padStart(2, '0')}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.restTimerActions}>
-            <TouchableOpacity
-              style={styles.restTimerAddBtn}
-              onPress={() => addRestTime(10)}
-            >
-              <Text style={styles.restTimerAddBtnText}>+10s</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.restTimerSkipBtn} onPress={cancelRestTimer}>
-              <Text style={styles.restTimerSkipBtnText}>Pular</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <RestTimerBar
+          restTimeLeft={restTimeLeft}
+          onAddTime={addRestTime}
+          onCancel={cancelRestTimer}
+        />
       )}
 
-      {/* MODAL DE EXECUÇÃO E DETALHES DO EXERCÍCIO */}
       <ExerciseDetailModal
         exercise={inspectExercise}
         onClose={() => setInspectExercise(null)}
       />
 
-      {/* MODAL DA CALCULADORA DE ANILHAS */}
       <PlateCalculatorModal
         visible={plateCalcVisible}
         onClose={() => setPlateCalcVisible(false)}
@@ -1176,62 +820,11 @@ export default function WorkoutSessionScreen() {
         onApplyWeight={plateCalcTarget ? handleApplyPlateWeight : undefined}
       />
 
-      {/* MODAL DE EDIÇÃO DE METAS */}
-      <Modal visible={editingExercise !== null} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Editar Exercício</Text>
-            <Text style={styles.modalSubTitle}>
-              {editingExercise?.exercise_details?.name}
-            </Text>
-
-            <View style={styles.modalField}>
-              <Text style={styles.fieldLabel}>SÉRIES</Text>
-              <TextInput
-                style={styles.modalInput}
-                keyboardType="numeric"
-                value={editSets}
-                onChangeText={setEditSets}
-              />
-            </View>
-
-            <View style={styles.modalField}>
-              <Text style={styles.fieldLabel}>REPETIÇÕES</Text>
-              <TextInput
-                style={styles.modalInput}
-                value={editReps}
-                onChangeText={setEditReps}
-              />
-            </View>
-
-            <View style={styles.modalField}>
-              <Text style={styles.fieldLabel}>DESCANSO (SEGUNDOS)</Text>
-              <TextInput
-                style={styles.modalInput}
-                keyboardType="numeric"
-                value={editRest}
-                onChangeText={setEditRest}
-              />
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setEditingExercise(null)}
-              >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSaveBtn}
-                onPress={handleSaveExerciseEdit}
-              >
-                <Text style={styles.modalSaveText}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <EditRoutineExerciseModal
+        exercise={editingExercise}
+        onClose={() => setEditingExercise(null)}
+        onSave={handleSaveExerciseEdit}
+      />
     </View>
   );
 }
@@ -1310,262 +903,4 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontSize: 11,
   },
-
-  exerciseCard: {
-    backgroundColor: '#121824',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-  },
-  exerciseHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  mediaThumbBtn: {
-    marginRight: 10,
-  },
-  exerciseTitleBlock: {
-    flex: 1,
-    paddingRight: 6,
-  },
-  exerciseName: { fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-    marginTop: 5,
-  },
-  exerciseCategory: { fontSize: 11, color: '#64748B' },
-
-  prBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  prBadgeNew: {
-    borderColor: '#00ff00',
-    backgroundColor: '#0A290A',
-  },
-  prBadgeText: { color: '#FFD700', fontSize: 10, fontWeight: 'bold' },
-
-  cardCalcBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#0F172A',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  cardCalcText: {
-    color: '#38BDF8',
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-
-  actionControlsGrid: {
-    gap: 4,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  actionBtn: {
-    backgroundColor: '#1E293B',
-    padding: 6,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#334155',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionBtnDisabled: { opacity: 0.3 },
-
-  setsTableHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-    paddingHorizontal: 6,
-  },
-  colLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', textAlign: 'center' },
-
-  setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-    backgroundColor: '#0B0E14',
-    padding: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-  },
-  setRowCompleted: { borderColor: '#00ff00', backgroundColor: '#0A290A' },
-  setTypeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  setNumberText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    textAlign: 'center',
-    fontSize: 13,
-  },
-  prevBadgeBtn: {
-    width: 76,
-    backgroundColor: '#1E293B',
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#334155',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  prevBadgeText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: 'bold',
-  },
-  prevEmptyBox: {
-    width: 76,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  prevEmptyText: {
-    color: '#475569',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  setInput: {
-    flex: 1,
-    backgroundColor: '#1E293B',
-    color: '#FFFFFF',
-    borderRadius: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    textAlign: 'center',
-    fontSize: 14,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  checkBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#1E293B',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  checkBtnActive: { backgroundColor: '#00ff00', borderColor: '#00ff00' },
-
-  restTimerBar: {
-    position: 'absolute',
-    bottom: 20,
-    left: 16,
-    right: 16,
-    backgroundColor: '#121824',
-    borderRadius: 14,
-    padding: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#00ff00',
-    elevation: 8,
-  },
-  restTimerInfo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  restTimerTitle: {
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
-  },
-  restTimerValue: { color: '#00ff00', fontSize: 18, fontWeight: 'bold' },
-  restTimerActions: { flexDirection: 'row', gap: 8 },
-  restTimerAddBtn: {
-    backgroundColor: '#1E293B',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  restTimerAddBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
-  restTimerSkipBtn: {
-    backgroundColor: '#334155',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-  },
-  restTimerSkipBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    width: '100%',
-    backgroundColor: '#121824',
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-  },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
-  modalSubTitle: {
-    color: '#00ff00',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  modalField: { marginBottom: 12 },
-  fieldLabel: { color: '#64748B', fontSize: 11, fontWeight: 'bold', marginBottom: 4 },
-  modalInput: {
-    backgroundColor: '#0B0E14',
-    color: '#FFFFFF',
-    padding: 10,
-    borderRadius: 8,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-    marginTop: 12,
-  },
-  modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
-  modalCancelText: { color: '#94A3B8', fontWeight: 'bold' },
-  modalSaveBtn: {
-    backgroundColor: '#00ff00',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-  },
-  modalSaveText: { color: '#000000', fontWeight: 'bold' },
 });
