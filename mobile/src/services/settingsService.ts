@@ -1,4 +1,4 @@
-import * as SQLite from 'expo-sqlite';
+import { db } from '../database/db';
 
 export type WeightUnit = 'kg' | 'lb';
 export type OneRmFormula = 'epley' | 'brzycki' | 'lander';
@@ -55,8 +55,6 @@ export const ONE_RM_FORMULAS: {
 
 const KG_TO_LB = 2.20462;
 
-const db = SQLite.openDatabaseSync('gymtracker.db');
-
 class SettingsService {
   private cachedSettings: AppSettings | null = null;
   private initialized = false;
@@ -79,20 +77,6 @@ class SettingsService {
           language TEXT NOT NULL DEFAULT 'pt-BR'
         );
       `);
-
-      const migrations = [
-        `ALTER TABLE user_settings ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';`,
-        `ALTER TABLE user_settings ADD COLUMN one_rm_formula TEXT NOT NULL DEFAULT 'epley';`,
-        `ALTER TABLE user_settings ADD COLUMN language TEXT NOT NULL DEFAULT 'pt-BR';`,
-      ];
-
-      for (const sql of migrations) {
-        try {
-          db.execSync(sql);
-        } catch {
-          // Coluna já existe
-        }
-      }
 
       db.runSync(
         `INSERT OR IGNORE INTO user_settings (
@@ -117,6 +101,11 @@ class SettingsService {
     } catch (error) {
       console.error('Erro ao inicializar tabela user_settings:', error);
     }
+  }
+
+  invalidateCache() {
+    this.cachedSettings = null;
+    this.initialized = false;
   }
 
   getSettings(): AppSettings {
@@ -165,6 +154,7 @@ class SettingsService {
     const updated: AppSettings = { ...current, ...partial };
 
     try {
+      this.ensureTable();
       db.runSync(
         `UPDATE user_settings SET
           athlete_name = ?,
