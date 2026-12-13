@@ -1,7 +1,7 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 import { initDatabase } from '../src/database/db';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -15,27 +15,28 @@ export default function RootLayout() {
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
 
-  // Inicializa o banco de dados SQLite local ao abrir o app
-  useEffect(() => {
+  // Inicializa o SQLite e executa as migrações (v1 -> v3) antes de montar qualquer tela
+  const [dbInitialized] = useState(() => {
     try {
       initDatabase();
-      console.log("Banco de dados SQLite local inicializado com sucesso!");
+      console.log('Banco de dados SQLite local inicializado com sucesso!');
     } catch (dbError) {
-      console.error("Erro ao inicializar o banco de dados SQLite:", dbError);
+      console.error('Erro ao inicializar o banco de dados SQLite:', dbError);
     }
-  }, []);
+    return true;
+  });
 
   useEffect(() => {
     if (error) throw error;
   }, [error]);
 
   useEffect(() => {
-    if (loaded) {
+    if (loaded && dbInitialized) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [loaded, dbInitialized]);
 
-  if (!loaded) return null;
+  if (!loaded || !dbInitialized) return null;
 
   return <RootLayoutNav />;
 }
