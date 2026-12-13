@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,7 @@ import {
   WorkoutSession,
   Routine,
   BodyWeightLog,
+  ActiveWorkoutDraft,
 } from '../../src/services/localDbService';
 import {
   settingsService,
@@ -41,6 +43,7 @@ export default function DashboardHomeScreen() {
   }>({ current: null, previous: null });
   const [latestSession, setLatestSession] = useState<WorkoutSession | null>(null);
   const [routines, setRoutines] = useState<Routine[]>([]);
+  const [activeDraft, setActiveDraft] = useState<ActiveWorkoutDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -51,6 +54,7 @@ export default function DashboardHomeScreen() {
       const bwSummary = localDbService.getLatestBodyWeight();
       const last = localDbService.getLatestWorkoutSession();
       const allRoutines = localDbService.getRoutines();
+      const draft = localDbService.getActiveWorkoutDraft();
 
       setAthleteName(prefs.athleteName);
       setWeightUnit(prefs.weightUnit);
@@ -58,6 +62,7 @@ export default function DashboardHomeScreen() {
       setBodyWeightSummary(bwSummary);
       setLatestSession(last);
       setRoutines(allRoutines);
+      setActiveDraft(draft);
     } catch (error) {
       console.error('Erro ao carregar dados do Dashboard:', error);
     } finally {
@@ -71,6 +76,32 @@ export default function DashboardHomeScreen() {
       loadDashboardData();
     }, [loadDashboardData])
   );
+
+  const handleDiscardDraft = () => {
+    Alert.alert(
+      'Descartar Treino em Andamento',
+      'Deseja descartar as séries não finalizadas deste treino?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Descartar',
+          style: 'destructive',
+          onPress: () => {
+            localDbService.clearActiveWorkoutDraft();
+            setActiveDraft(null);
+          },
+        },
+      ]
+    );
+  };
+
+  const formatElapsedSince = (startedAtMs: number) => {
+    const mins = Math.max(1, Math.floor((Date.now() - startedAtMs) / 60000));
+    if (mins < 60) return `Iniciado há ${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return `Iniciado há ${hrs}h ${remMins}m`;
+  };
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
@@ -165,6 +196,42 @@ export default function DashboardHomeScreen() {
             />
           }
         >
+          {/* Banner de Retomada de Treino em Andamento */}
+          {activeDraft && (
+            <View style={styles.draftBanner}>
+              <View style={styles.draftBannerTop}>
+                <View style={styles.draftBadge}>
+                  <Ionicons name="pulse" size={14} color="#000000" />
+                  <Text style={styles.draftBadgeText}>TREINO EM ANDAMENTO</Text>
+                </View>
+                <Text style={styles.draftElapsedText}>
+                  {formatElapsedSince(activeDraft.startedAtMs)}
+                </Text>
+              </View>
+
+              <Text style={styles.draftRoutineTitle} numberOfLines={1}>
+                {activeDraft.routineName}
+              </Text>
+
+              <View style={styles.draftActionsRow}>
+                <TouchableOpacity
+                  style={styles.resumeDraftBtn}
+                  onPress={() => router.push(`/workout/${activeDraft.routineId}`)}
+                >
+                  <Ionicons name="play" size={16} color="#000000" />
+                  <Text style={styles.resumeDraftBtnText}>Retomar Treino</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.discardDraftBtn}
+                  onPress={handleDiscardDraft}
+                >
+                  <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {/* Card: Frequência Semanal e Metas */}
           <View style={styles.widgetCard}>
             <View style={styles.widgetHeader}>
@@ -425,6 +492,74 @@ const styles = StyleSheet.create({
   },
 
   content: { padding: 20, paddingBottom: 40 },
+
+  draftBanner: {
+    backgroundColor: '#121824',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#00ff00',
+    marginBottom: 14,
+  },
+  draftBannerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  draftBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#00ff00',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  draftBadgeText: {
+    color: '#000000',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
+  },
+  draftElapsedText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  draftRoutineTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 12,
+  },
+  draftActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  resumeDraftBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#00ff00',
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  resumeDraftBtnText: {
+    color: '#000000',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  discardDraftBtn: {
+    backgroundColor: '#1E293B',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
 
   widgetCard: {
     backgroundColor: '#121824',
