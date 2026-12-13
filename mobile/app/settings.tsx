@@ -8,12 +8,10 @@ import {
   TextInput,
   Modal,
   Switch,
-  Vibration,
   Alert,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import {
   settingsService,
   AppSettings,
@@ -23,8 +21,8 @@ import {
   OneRmFormula,
 } from '../src/services/settingsService';
 import { localDbService } from '../src/services/localDbService';
+import { alertService } from '../src/services/alertService';
 
-const ALERT_SOUND_URL = 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg';
 const REST_PRESETS = [30, 45, 60, 90, 120, 180];
 const WEEKLY_GOAL_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -95,26 +93,16 @@ export default function SettingsScreen() {
   };
 
   const handleTestAlerts = async () => {
-    if (settings.soundAlertEnabled) {
-      try {
-        await setAudioModeAsync({ playsInSilentMode: true });
-        const player = createAudioPlayer({ uri: ALERT_SOUND_URL });
-        player.play();
-      } catch (err) {
-        console.warn('Erro ao testar som:', err);
-      }
-    }
-
-    if (settings.vibrationAlertEnabled) {
-      Vibration.vibrate([0, 300, 150, 300]);
-    }
-
     if (!settings.soundAlertEnabled && !settings.vibrationAlertEnabled) {
       Alert.alert(
         'Alertas Silenciados',
         'Ative o bip sonoro ou a vibração acima para testar o aviso do temporizador.'
       );
+      return;
     }
+
+    await alertService.playBeep();
+    alertService.vibrateDone();
   };
 
   const alertsStatusText = useMemo(() => {

@@ -8,12 +8,10 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
-  Vibration,
   Modal,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import {
   localDbService,
   Routine,
@@ -23,11 +21,10 @@ import {
   SetType,
 } from '../../src/services/localDbService';
 import { settingsService, WeightUnit } from '../../src/services/settingsService';
+import { alertService } from '../../src/services/alertService';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { PlateCalculatorModal } from '../../src/components/PlateCalculatorModal';
-
-const ALERT_SOUND_URL = 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg';
 
 const SET_TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'dropset', 'failure'];
 
@@ -146,6 +143,11 @@ export default function WorkoutSessionScreen() {
     }, [])
   );
 
+  // Pré-carrega o áudio local do temporizador
+  useEffect(() => {
+    alertService.preload();
+  }, []);
+
   // Cronômetro Geral
   useEffect(() => {
     const timer = setInterval(() => {
@@ -165,24 +167,7 @@ export default function WorkoutSessionScreen() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const playBeepSound = async () => {
-    if (!settingsService.getSettings().soundAlertEnabled) return;
-    try {
-      await setAudioModeAsync({ playsInSilentMode: true });
-      const player = createAudioPlayer({ uri: ALERT_SOUND_URL });
-      const subscription = player.addListener('playbackStatusUpdate', (status) => {
-        if (status.didJustFinish) {
-          subscription.remove();
-          player.remove();
-        }
-      });
-      player.play();
-    } catch (error) {
-      console.warn('Erro ao reproduzir bip:', error);
-    }
-  };
-
-  // Timer de Descanso com Alerta
+  // Timer de Descanso com Alerta Offline
   useEffect(() => {
     if (restTimeLeft === null) {
       if (restIntervalRef.current) clearInterval(restIntervalRef.current);
@@ -190,10 +175,8 @@ export default function WorkoutSessionScreen() {
     }
 
     if (restTimeLeft <= 0) {
-      playBeepSound();
-      if (settingsService.getSettings().vibrationAlertEnabled) {
-        Vibration.vibrate([0, 400, 200, 400]);
-      }
+      alertService.playBeep();
+      alertService.vibrateDone();
 
       setRestTimeLeft(null);
       if (restIntervalRef.current) clearInterval(restIntervalRef.current);
@@ -201,10 +184,8 @@ export default function WorkoutSessionScreen() {
     }
 
     if (restTimeLeft <= 5) {
-      playBeepSound();
-      if (settingsService.getSettings().vibrationAlertEnabled) {
-        Vibration.vibrate(120);
-      }
+      alertService.playBeep();
+      alertService.vibrateTick();
     }
 
     restIntervalRef.current = setInterval(() => {
