@@ -8,6 +8,29 @@ import * as DocumentPicker from 'expo-document-picker';
 import { localDbService } from '../../src/services/localDbService';
 import { settingsService, DEFAULT_SETTINGS } from '../../src/services/settingsService';
 
+export const createPreRestoreSafetyBackup = async (): Promise<string> => {
+  const docDir = FileSystem.documentDirectory;
+  if (!docDir) {
+    throw new Error('Diretório de documentos indisponível no dispositivo.');
+  }
+
+  const dbData = localDbService.exportDatabaseJSON();
+  const safetyPayload = {
+    ...dbData,
+    settings: settingsService.getSettings(),
+  };
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename = `gymtracker_pre_restore_${timestamp}.json`;
+  const fileUri = docDir.endsWith('/') ? `${docDir}${filename}` : `${docDir}/${filename}`;
+
+  await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(safetyPayload, null, 2), {
+    encoding: FileSystem.EncodingType.UTF8,
+  });
+
+  return fileUri;
+};
+
 export default function DataBackupScreen() {
   const router = useRouter();
 
@@ -69,7 +92,7 @@ export default function DataBackupScreen() {
     }
   };
 
-  // 2. Importa arquivo JSON de forma transacional (preserva dados atuais em caso de erro)
+  // 2. Importa arquivo JSON com backup de segurança prévio + validação transacional
   const handleImportBackup = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -85,60 +108,79 @@ export default function DataBackupScreen() {
 
       Alert.alert(
         'Restaurar Backup',
-        'Atenção: A importação irá substituir os exercícios, rotinas e histórico atuais pelos dados do arquivo. Deseja continuar?',
+        'A importação irá substituir os exercícios, rotinas e histórico atuais. Um backup automático de segurança do estado atual será salvo antes da restauração. Deseja continuar?',
         [
           { text: 'Cancelar', style: 'cancel' },
           {
             text: 'Restaurar',
             style: 'destructive',
-            onPress: () => {
+            onPress: async () => {
+              let safetyBackupUri: string;
+              try {
+                safetyBackupUri = await createPreRestoreSafetyBackup();
+              } catch (safetyError) {
+                console.error('Falha ao criar backup de segurança:', safetyError);
+                Alert.alert(
+                  'Restauração Cancelada',
+                  'Não foi possível criar o arquivo de backup de segurança antes de restaurar. Seus dados atuais não foram alterados.'
+                );
+                return;
+              }
+
               const importResult = localDbService.importDatabaseJSON(parsedData);
               if (importResult.success) {
-                const rawSettings = parsedData?.settings;
-                if (rawSettings && typeof rawSettings === 'object') {
-                  settingsService.updateSettings({
-                    athleteName:
-                      typeof rawSettings.athleteName === 'string' &&
-                      rawSettings.athleteName.trim()
-                        ? rawSettings.athleteName.trim()
-                        : DEFAULT_SETTINGS.athleteName,
-                    weeklyGoal:
-                      Number.isFinite(Number(rawSettings.weeklyGoal)) &&
-                      Number(rawSettings.weeklyGoal) >= 1
-                        ? Number(rawSettings.weeklyGoal)
-                        : DEFAULT_SETTINGS.weeklyGoal,
-                    defaultRestSeconds:
-                      Number.isFinite(Number(rawSettings.defaultRestSeconds)) &&
-                      Number(rawSettings.defaultRestSeconds) > 0
-                        ? Number(rawSettings.defaultRestSeconds)
-                        : DEFAULT_SETTINGS.defaultRestSeconds,
-                    autoStartRestTimer:
-                      typeof rawSettings.autoStartRestTimer === 'boolean'
-                        ? rawSettings.autoStartRestTimer
-                        : DEFAULT_SETTINGS.autoStartRestTimer,
-                    soundAlertEnabled:
-                      typeof rawSettings.soundAlertEnabled === 'boolean'
-                        ? rawSettings.soundAlertEnabled
-                        : DEFAULT_SETTINGS.soundAlertEnabled,
-                    vibrationAlertEnabled:
-                      typeof rawSettings.vibrationAlertEnabled === 'boolean'
-                        ? rawSettings.vibrationAlertEnabled
-                        : DEFAULT_SETTINGS.vibrationAlertEnabled,
-                    weightUnit: rawSettings.weightUnit === 'lb' ? 'lb' : 'kg',
-                    oneRmFormula:
-                      rawSettings.oneRmFormula === 'brzycki' ||
-                      rawSettings.oneRmFormula === 'lander'
-                        ? rawSettings.oneRmFormula
-                        : 'epley',
-                    language:
-                      typeof rawSettings.language === 'string' &&
-                      rawSettings.language.trim()
-                        ? rawSettings.language.trim()
-                        : DEFAULT_SETTINGS.language,
-                  });
+                try {
+                  const rawSettings = parsedData?.settings;
+                  if (rawSettings && typeof rawSettings === 'object') {
+                    settingsService.updateSettings({
+                      athleteName:
+                        typeof rawSettings.athleteName === 'string' &&
+                        rawSettings.athleteName.trim()
+                          ? rawSettings.athleteName.trim()
+                          : DEFAULT_SETTINGS.athleteName,
+                      weeklyGoal:
+                        Number.isFinite(Number(rawSettings.weeklyGoal)) &&
+                        Number(rawSettings.weeklyGoal) >= 1
+                          ? Number(rawSettings.weeklyGoal)
+                          : DEFAULT_SETTINGS.weeklyGoal,
+                      defaultRestSeconds:
+                        Number.isFinite(Number(rawSettings.defaultRestSeconds)) &&
+                        Number(rawSettings.defaultRestSeconds) > 0
+                          ? Number(rawSettings.defaultRestSeconds)
+                          : DEFAULT_SETTINGS.defaultRestSeconds,
+                      autoStartRestTimer:
+                        typeof rawSettings.autoStartRestTimer === 'boolean'
+                          ? rawSettings.autoStartRestTimer
+                          : DEFAULT_SETTINGS.autoStartRestTimer,
+                      soundAlertEnabled:
+                        typeof rawSettings.soundAlertEnabled === 'boolean'
+                          ? rawSettings.soundAlertEnabled
+                          : DEFAULT_SETTINGS.soundAlertEnabled,
+                      vibrationAlertEnabled:
+                        typeof rawSettings.vibrationAlertEnabled === 'boolean'
+                          ? rawSettings.vibrationAlertEnabled
+                          : DEFAULT_SETTINGS.vibrationAlertEnabled,
+                      weightUnit: rawSettings.weightUnit === 'lb' ? 'lb' : 'kg',
+                      oneRmFormula:
+                        rawSettings.oneRmFormula === 'brzycki' ||
+                        rawSettings.oneRmFormula === 'lander'
+                          ? rawSettings.oneRmFormula
+                          : 'epley',
+                      language:
+                        typeof rawSettings.language === 'string' &&
+                        rawSettings.language.trim()
+                          ? rawSettings.language.trim()
+                          : DEFAULT_SETTINGS.language,
+                    });
+                  }
+                } catch (settingsErr) {
+                  console.warn('Preferências inválidas ignoradas na restauração:', settingsErr);
                 }
 
-                Alert.alert('Sucesso! 🎉', 'O backup foi restaurado no seu dispositivo.');
+                Alert.alert(
+                  'Backup Restaurado',
+                  `Seus dados foram restaurados com sucesso.\n\nBackup de segurança salvo em:\n${safetyBackupUri}`
+                );
               } else {
                 Alert.alert(
                   'Erro na Importação',

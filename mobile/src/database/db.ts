@@ -1,54 +1,103 @@
 import { openDatabaseSync, SQLiteDatabase } from 'expo-sqlite';
 import { DEFAULT_EXERCISES } from '../data/defaultExercises';
 
-export const db: SQLiteDatabase = openDatabaseSync('gymtracker_v2.db');
+export const DATABASE_FILE_NAME = 'gymtracker_v2.db';
+export const db: SQLiteDatabase = openDatabaseSync(DATABASE_FILE_NAME);
 
-const CURRENT_DB_VERSION = 3;
+export const CURRENT_DB_VERSION = 4;
+export const CATALOG_VERSION = 1;
+
+/**
+ * Gera um identificador estável (slug) a partir do nome original do exercício no catálogo.
+ */
+export const toCatalogKey = (name: string): string =>
+  name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+interface ExistingExerciseSyncRow {
+  id: number;
+  name: string;
+  instructions: string | null;
+  is_custom: number | null;
+  catalog_key: string | null;
+  user_modified: number | null;
+}
 
 /**
  * Sincroniza o catálogo padrão de exercícios dentro de uma transação já aberta.
- * Não abre transação própria para evitar transações aninhadas no SQLite.
+ * - Casa exercícios por `catalog_key` (com fallback por nome para registros legados sem chave).
+ * - Nunca sobrescreve exercícios editados pelo usuário (`user_modified = 1`).
  */
 export const syncDefaultExercisesInCurrentTx = (): number => {
-  const existingRows = db.getAllSync<{
-    id: number;
-    name: string;
-    instructions: string | null;
-    is_custom: number | null;
-  }>('SELECT id, name, instructions, is_custom FROM exercises;');
+  const existingRows = db.getAllSync<ExistingExerciseSyncRow>(
+    'SELECT id, name, instructions, is_custom, catalog_key, user_modified FROM exercises;'
+  );
 
-  const existingByName = new Map<
-    string,
-    { id: number; instructions: string | null; is_custom: number | null }
-  >();
+  const existingByCatalogKey = new Map<string, ExistingExerciseSyncRow>();
+  const existingUnkeyedByName = new Map<string, ExistingExerciseSyncRow>();
 
   for (const row of existingRows) {
-    existingByName.set(row.name.trim().toLowerCase(), row);
+    if (row.catalog_key && row.catalog_key.trim().length > 0) {
+      existingByCatalogKey.set(row.catalog_key.trim(), row);
+    } else {
+      existingUnkeyedByName.set(row.name.trim().toLowerCase(), row);
+    }
   }
 
   let insertedCount = 0;
 
   for (const item of DEFAULT_EXERCISES) {
-    const normalizedKey = item.name.trim().toLowerCase();
-    const existing = existingByName.get(normalizedKey);
+    const catalogKey = toCatalogKey(item.name);
+    const normalizedName = item.name.trim().toLowerCase();
+
+    const existing =
+      existingByCatalogKey.get(catalogKey) ?? existingUnkeyedByName.get(normalizedName);
 
     if (!existing) {
       db.runSync(
-        `INSERT INTO exercises (name, category, equipment, target_muscle, instructions, is_custom)
-         VALUES (?, ?, ?, ?, ?, 0);`,
-        [item.name, item.category, item.equipment, item.target_muscle, item.instructions]
+        `INSERT INTO exercises (
+          name, category, equipment, target_muscle, instructions, is_custom, catalog_key, user_modified
+        ) VALUES (?, ?, ?, ?, ?, 0, ?, 0);`,
+        [
+          item.name,
+          item.category,
+          item.equipment,
+          item.target_muscle,
+          item.instructions,
+          catalogKey,
+        ]
       );
       insertedCount++;
-    } else if (
-      existing.is_custom === 0 ||
+      continue;
+    }
+
+    // Nunca sobrescreve edições feitas pelo usuário; apenas vincula catalog_key se ausente
+    if (existing.user_modified === 1) {
+      if (!existing.catalog_key && (existing.is_custom ?? 0) === 0) {
+        db.runSync('UPDATE exercises SET catalog_key = ? WHERE id = ?;', [
+          catalogKey,
+          existing.id,
+        ]);
+      }
+      continue;
+    }
+
+    if (
+      (existing.is_custom ?? 0) === 0 ||
       !existing.instructions ||
       existing.instructions.trim() === ''
     ) {
       db.runSync(
         `UPDATE exercises
-         SET category = ?, equipment = ?, target_muscle = ?, instructions = ?
+         SET catalog_key = ?, category = ?, equipment = ?, target_muscle = ?, instructions = ?
          WHERE id = ?;`,
         [
+          catalogKey,
           item.category,
           item.equipment,
           item.target_muscle,
@@ -69,6 +118,17 @@ export const syncDefaultExercisesCatalog = (): number => {
   let inserted = 0;
   db.withTransactionSync(() => {
     inserted = syncDefaultExercisesInCurrentTx();
+    db.execSync(`
+      CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `);
+    db.runSync(
+      `INSERT INTO app_meta (key, value) VALUES ('catalog_version', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
+      [String(CATALOG_VERSION)]
+    );
   });
   return inserted;
 };
@@ -91,7 +151,7 @@ const migrateLegacySettingsIfNeeded = () => {
 
     if (!legacyTable) return;
 
-    const legacyRow = legacyDb.getFirstSync<any>(
+    const legacyRow = legacyDb.getFirstSync<Record<string, unknown>>(
       'SELECT * FROM user_settings WHERE id = 1;'
     );
 
@@ -116,10 +176,9 @@ const migrateLegacySettingsIfNeeded = () => {
           String(legacyRow.language || 'pt-BR'),
         ]
       );
-      console.log('LOG: Preferências migradas do banco legado gymtracker.db com sucesso.');
     }
-  } catch (error) {
-    console.warn('LOG: Nenhuma preferência legada para migrar ou banco legado ausente:', error);
+  } catch {
+    // Banco legado ausente ou sem preferências — segue normalmente
   }
 };
 
@@ -133,7 +192,7 @@ export const initDatabase = () => {
     const versionRow = db.getFirstSync<{ user_version: number }>('PRAGMA user_version;');
     let currentVersion = versionRow?.user_version ?? 0;
 
-    // Migração v0 -> v1: Schema base completo + colunas evolutivas + catálogo inicial
+    // Migração v0 -> v1: Schema base completo + colunas evolutivas
     if (currentVersion < 1) {
       db.withTransactionSync(() => {
         db.execSync(`
@@ -145,7 +204,9 @@ export const initDatabase = () => {
             target_muscle TEXT DEFAULT '',
             instructions TEXT DEFAULT '',
             gif_url TEXT DEFAULT NULL,
-            is_custom INTEGER DEFAULT 0
+            is_custom INTEGER DEFAULT 0,
+            catalog_key TEXT DEFAULT NULL,
+            user_modified INTEGER DEFAULT 0
           );
 
           CREATE TABLE IF NOT EXISTS workout_routines (
@@ -215,6 +276,11 @@ export const initDatabase = () => {
             draft_json TEXT NOT NULL,
             updated_at TEXT NOT NULL
           );
+
+          CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          );
         `);
 
         // Garante colunas adicionais caso o usuário viesse de uma versão anterior de gymtracker_v2.db
@@ -236,6 +302,12 @@ export const initDatabase = () => {
         if (!exCols.has('is_custom')) {
           db.execSync(`ALTER TABLE exercises ADD COLUMN is_custom INTEGER DEFAULT 0;`);
         }
+        if (!exCols.has('catalog_key')) {
+          db.execSync(`ALTER TABLE exercises ADD COLUMN catalog_key TEXT DEFAULT NULL;`);
+        }
+        if (!exCols.has('user_modified')) {
+          db.execSync(`ALTER TABLE exercises ADD COLUMN user_modified INTEGER DEFAULT 0;`);
+        }
 
         const logCols = new Set(
           db.getAllSync<{ name: string }>('PRAGMA table_info(exercise_logs);').map((c) => c.name)
@@ -244,7 +316,6 @@ export const initDatabase = () => {
           db.execSync(`ALTER TABLE exercise_logs ADD COLUMN set_type TEXT DEFAULT 'normal';`);
         }
 
-        syncDefaultExercisesInCurrentTx();
         db.execSync('PRAGMA user_version = 1;');
       });
 
@@ -286,14 +357,77 @@ export const initDatabase = () => {
             draft_json TEXT NOT NULL,
             updated_at TEXT NOT NULL
           );
-          PRAGMA user_version = ${CURRENT_DB_VERSION};
+          PRAGMA user_version = 3;
         `);
+      });
+      currentVersion = 3;
+    }
+
+    // Migração v3 -> v4: Identificador estável de catálogo (catalog_key), flag user_modified e app_meta
+    if (currentVersion < 4) {
+      db.withTransactionSync(() => {
+        const exCols = new Set(
+          db.getAllSync<{ name: string }>('PRAGMA table_info(exercises);').map((c) => c.name)
+        );
+        if (!exCols.has('catalog_key')) {
+          db.execSync(`ALTER TABLE exercises ADD COLUMN catalog_key TEXT DEFAULT NULL;`);
+        }
+        if (!exCols.has('user_modified')) {
+          db.execSync(`ALTER TABLE exercises ADD COLUMN user_modified INTEGER DEFAULT 0;`);
+        }
+
+        db.execSync(`
+          CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_exercises_catalog_key
+            ON exercises(catalog_key);
+        `);
+
+        // Preenche catalog_key dos exercícios padrão (is_custom = 0) existentes casando pelo nome atual
+        const keyByName = new Map<string, string>();
+        for (const item of DEFAULT_EXERCISES) {
+          keyByName.set(item.name.trim().toLowerCase(), toCatalogKey(item.name));
+        }
+
+        const unkeyedDefaults = db.getAllSync<{ id: number; name: string }>(
+          `SELECT id, name FROM exercises
+           WHERE COALESCE(is_custom, 0) = 0
+             AND (catalog_key IS NULL OR TRIM(catalog_key) = '');`
+        );
+
+        for (const row of unkeyedDefaults) {
+          const matchedKey = keyByName.get(row.name.trim().toLowerCase());
+          if (matchedKey) {
+            db.runSync('UPDATE exercises SET catalog_key = ? WHERE id = ?;', [
+              matchedKey,
+              row.id,
+            ]);
+          }
+        }
+
+        db.execSync(`PRAGMA user_version = ${CURRENT_DB_VERSION};`);
       });
       currentVersion = CURRENT_DB_VERSION;
     }
 
-    // Sincroniza eventuais novos exercícios padrão em atualizações futuras do app
-    syncDefaultExercisesCatalog();
+    // Sincroniza o catálogo padrão somente na primeira execução ou quando CATALOG_VERSION subir
+    const metaRow = db.getFirstSync<{ value: string }>(
+      "SELECT value FROM app_meta WHERE key = 'catalog_version';"
+    );
+    const persistedCatalogVersion = metaRow ? Number(metaRow.value) || 0 : 0;
+
+    if (persistedCatalogVersion < CATALOG_VERSION) {
+      db.withTransactionSync(() => {
+        syncDefaultExercisesInCurrentTx();
+        db.runSync(
+          `INSERT INTO app_meta (key, value) VALUES ('catalog_version', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
+          [String(CATALOG_VERSION)]
+        );
+      });
+    }
   } catch (error) {
     console.error('LOG: Erro ao inicializar tabelas no SQLite:', error);
     throw error;
@@ -304,6 +438,7 @@ export const resetDatabase = () => {
   try {
     db.withTransactionSync(() => {
       db.execSync(`
+        DROP TABLE IF EXISTS app_meta;
         DROP TABLE IF EXISTS active_workout_draft;
         DROP TABLE IF EXISTS body_weight_logs;
         DROP TABLE IF EXISTS exercise_logs;
@@ -316,7 +451,6 @@ export const resetDatabase = () => {
       `);
     });
     initDatabase();
-    console.log('LOG: Banco de dados resetado e reestruturado com sucesso!');
   } catch (error) {
     console.error('LOG: Erro ao resetar banco:', error);
   }
