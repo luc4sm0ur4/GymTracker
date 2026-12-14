@@ -1,11 +1,14 @@
 import {
   db,
+  CATALOG_VERSION,
   syncDefaultExercisesCatalog,
   syncDefaultExercisesInCurrentTx,
 } from '../database/db';
 import { settingsService } from './settingsService';
 
 export type SetType = 'normal' | 'warmup' | 'dropset' | 'failure';
+
+export const MAX_SUPPORTED_BACKUP_VERSION = 5;
 
 export interface Exercise {
   id: number;
@@ -16,6 +19,8 @@ export interface Exercise {
   instructions?: string;
   gif_url?: string | null;
   is_custom?: number;
+  catalog_key?: string | null;
+  user_modified?: number;
 }
 
 export interface RoutineExercise {
@@ -126,14 +131,49 @@ interface ExerciseLogRow {
   set_type?: string | null;
 }
 
+export interface BackupRoutineRecord {
+  id: number;
+  name: string;
+  description?: string;
+}
+
+export interface BackupRoutineExerciseRecord {
+  id: number;
+  routine_id: number;
+  exercise_id: number;
+  target_sets?: number;
+  target_reps?: string;
+  rest_time_seconds?: number;
+  order_index?: number;
+}
+
+export interface BackupWorkoutSessionRecord {
+  id: number;
+  routine_id?: number | null;
+  routine_name?: string;
+  start_time: string;
+  end_time: string;
+}
+
+export interface BackupExerciseLogRecord {
+  id: number;
+  session_id: number;
+  exercise_id: number;
+  exercise_name?: string;
+  set_number: number;
+  reps_completed: number;
+  weight_kg: number;
+  set_type?: string | null;
+}
+
 export interface BackupData {
   version: number;
   exportedAt: string;
   exercises: Exercise[];
-  routines: any[];
-  routine_exercises: any[];
-  workout_sessions: any[];
-  exercise_logs: any[];
+  routines: BackupRoutineRecord[];
+  routine_exercises: BackupRoutineExerciseRecord[];
+  workout_sessions: BackupWorkoutSessionRecord[];
+  exercise_logs: BackupExerciseLogRecord[];
   body_weight_logs?: BodyWeightLog[];
 }
 
@@ -167,16 +207,44 @@ const isFiniteNumber = (val: unknown): val is number =>
 const isNonEmptyString = (val: unknown): val is string =>
   typeof val === 'string' && val.trim().length > 0;
 
+const isValidDateString = (val: unknown): val is string =>
+  isNonEmptyString(val) && !Number.isNaN(Date.parse(val));
+
 /**
- * Valida estruturalmente o payload de backup antes de iniciar qualquer escrita no SQLite.
+ * Valida estruturalmente, referencialmente e por faixa de valores o payload de backup
+ * antes de iniciar qualquer escrita no SQLite.
  */
-const validateBackupPayload = (backup: unknown): { valid: boolean; error?: string } => {
+export const validateBackupPayload = (
+  backup: unknown
+): { valid: boolean; error?: string } => {
   if (!backup || typeof backup !== 'object') {
     return { valid: false, error: 'O arquivo JSON não contém um objeto de backup válido.' };
   }
 
   const data = backup as Record<string, unknown>;
 
+  // 1. Validação de versão (aceita 1..5; rejeita > 5)
+  if (!isFiniteInt(data.version) || data.version < 1) {
+    return {
+      valid: false,
+      error: 'A versão do arquivo de backup é inválida ou está ausente.',
+    };
+  }
+  if (data.version > MAX_SUPPORTED_BACKUP_VERSION) {
+    return {
+      valid: false,
+      error: 'Este backup foi criado por uma versão mais nova do app',
+    };
+  }
+
+  if (data.exportedAt !== undefined && !isValidDateString(data.exportedAt)) {
+    return {
+      valid: false,
+      error: 'A data de exportação do backup é inválida.',
+    };
+  }
+
+  // 2. Exercícios + unicidade de IDs
   if (!Array.isArray(data.exercises) || data.exercises.length === 0) {
     return {
       valid: false,
@@ -184,37 +252,60 @@ const validateBackupPayload = (backup: unknown): { valid: boolean; error?: strin
     };
   }
 
-  for (const ex of data.exercises) {
+  const exerciseIds = new Set<number>();
+  for (const rawEx of data.exercises) {
+    if (!rawEx || typeof rawEx !== 'object') {
+      return {
+        valid: false,
+        error: 'Existem exercícios com campos obrigatórios inválidos no arquivo.',
+      };
+    }
+    const ex = rawEx as Record<string, unknown>;
     if (
-      !ex ||
-      typeof ex !== 'object' ||
-      !isFiniteInt((ex as any).id) ||
-      !isNonEmptyString((ex as any).name) ||
-      !isNonEmptyString((ex as any).category)
+      !isFiniteInt(ex.id) ||
+      !isNonEmptyString(ex.name) ||
+      !isNonEmptyString(ex.category)
     ) {
       return {
         valid: false,
         error: 'Existem exercícios com campos obrigatórios inválidos no arquivo.',
       };
     }
+    if (exerciseIds.has(ex.id)) {
+      return {
+        valid: false,
+        error: `Existem exercícios com ID duplicado (${ex.id}) no arquivo de backup.`,
+      };
+    }
+    exerciseIds.add(ex.id);
   }
 
+  // 3. Rotinas + unicidade de IDs
+  const routineIds = new Set<number>();
   if (data.routines !== undefined) {
     if (!Array.isArray(data.routines)) {
       return { valid: false, error: 'A lista de rotinas do backup está corrompida.' };
     }
-    for (const r of data.routines) {
-      if (
-        !r ||
-        typeof r !== 'object' ||
-        !isFiniteInt((r as any).id) ||
-        !isNonEmptyString((r as any).name)
-      ) {
+    for (const rawR of data.routines) {
+      if (!rawR || typeof rawR !== 'object') {
         return { valid: false, error: 'Existem rotinas inválidas no arquivo de backup.' };
       }
+      const r = rawR as Record<string, unknown>;
+      if (!isFiniteInt(r.id) || !isNonEmptyString(r.name)) {
+        return { valid: false, error: 'Existem rotinas inválidas no arquivo de backup.' };
+      }
+      if (routineIds.has(r.id)) {
+        return {
+          valid: false,
+          error: `Existem rotinas com ID duplicado (${r.id}) no arquivo de backup.`,
+        };
+      }
+      routineIds.add(r.id);
     }
   }
 
+  // 4. Exercícios das rotinas + unicidade + FKs (routine_id e exercise_id)
+  const routineExerciseIds = new Set<number>();
   if (data.routine_exercises !== undefined) {
     if (!Array.isArray(data.routine_exercises)) {
       return {
@@ -222,74 +313,179 @@ const validateBackupPayload = (backup: unknown): { valid: boolean; error?: strin
         error: 'A lista de exercícios das rotinas está corrompida.',
       };
     }
-    for (const re of data.routine_exercises) {
+    for (const rawRe of data.routine_exercises) {
+      if (!rawRe || typeof rawRe !== 'object') {
+        return {
+          valid: false,
+          error: 'Existem vínculos de rotina inválidos no arquivo de backup.',
+        };
+      }
+      const re = rawRe as Record<string, unknown>;
       if (
-        !re ||
-        typeof re !== 'object' ||
-        !isFiniteInt((re as any).id) ||
-        !isFiniteInt((re as any).routine_id) ||
-        !isFiniteInt((re as any).exercise_id)
+        !isFiniteInt(re.id) ||
+        !isFiniteInt(re.routine_id) ||
+        !isFiniteInt(re.exercise_id)
       ) {
         return {
           valid: false,
           error: 'Existem vínculos de rotina inválidos no arquivo de backup.',
         };
       }
+      if (routineExerciseIds.has(re.id)) {
+        return {
+          valid: false,
+          error: `Existem vínculos de rotina com ID duplicado (${re.id}) no backup.`,
+        };
+      }
+      routineExerciseIds.add(re.id);
+
+      if (!routineIds.has(re.routine_id)) {
+        return {
+          valid: false,
+          error: `Vínculo de rotina (${re.id}) referencia uma rotina inexistente (${re.routine_id}).`,
+        };
+      }
+      if (!exerciseIds.has(re.exercise_id)) {
+        return {
+          valid: false,
+          error: `Vínculo de rotina (${re.id}) referencia um exercício inexistente (${re.exercise_id}).`,
+        };
+      }
     }
   }
 
+  // 5. Sessões de treino + unicidade + FK routine_id (null ou existente) + datas
+  const sessionIds = new Set<number>();
   if (data.workout_sessions !== undefined) {
     if (!Array.isArray(data.workout_sessions)) {
       return { valid: false, error: 'O histórico de sessões do backup está corrompido.' };
     }
-    for (const ws of data.workout_sessions) {
-      if (
-        !ws ||
-        typeof ws !== 'object' ||
-        !isFiniteInt((ws as any).id) ||
-        !isNonEmptyString((ws as any).start_time) ||
-        !isNonEmptyString((ws as any).end_time)
-      ) {
+    for (const rawWs of data.workout_sessions) {
+      if (!rawWs || typeof rawWs !== 'object') {
         return { valid: false, error: 'Existem sessões de treino inválidas no backup.' };
+      }
+      const ws = rawWs as Record<string, unknown>;
+      if (
+        !isFiniteInt(ws.id) ||
+        !isValidDateString(ws.start_time) ||
+        !isValidDateString(ws.end_time)
+      ) {
+        return {
+          valid: false,
+          error: 'Existem sessões de treino com ID ou data inválida no backup.',
+        };
+      }
+      if (sessionIds.has(ws.id)) {
+        return {
+          valid: false,
+          error: `Existem sessões de treino com ID duplicado (${ws.id}) no backup.`,
+        };
+      }
+      sessionIds.add(ws.id);
+
+      if (ws.routine_id !== null && ws.routine_id !== undefined) {
+        if (!isFiniteInt(ws.routine_id) || !routineIds.has(ws.routine_id)) {
+          return {
+            valid: false,
+            error: `A sessão de treino (${ws.id}) referencia uma rotina inexistente (${String(ws.routine_id)}).`,
+          };
+        }
       }
     }
   }
 
+  // 6. Séries executadas + unicidade + FK session_id + faixas de valores
+  const exerciseLogIds = new Set<number>();
   if (data.exercise_logs !== undefined) {
     if (!Array.isArray(data.exercise_logs)) {
       return { valid: false, error: 'Os registros de séries do backup estão corrompidos.' };
     }
-    for (const el of data.exercise_logs) {
+    for (const rawEl of data.exercise_logs) {
+      if (!rawEl || typeof rawEl !== 'object') {
+        return { valid: false, error: 'Existem séries inválidas no arquivo de backup.' };
+      }
+      const el = rawEl as Record<string, unknown>;
       if (
-        !el ||
-        typeof el !== 'object' ||
-        !isFiniteInt((el as any).id) ||
-        !isFiniteInt((el as any).session_id) ||
-        !isFiniteInt((el as any).exercise_id) ||
-        !isFiniteInt((el as any).set_number) ||
-        !isFiniteNumber((el as any).reps_completed) ||
-        !isFiniteNumber((el as any).weight_kg)
+        !isFiniteInt(el.id) ||
+        !isFiniteInt(el.session_id) ||
+        !isFiniteInt(el.exercise_id) ||
+        !isFiniteInt(el.set_number) ||
+        !isFiniteInt(el.reps_completed) ||
+        !isFiniteNumber(el.weight_kg)
       ) {
         return { valid: false, error: 'Existem séries inválidas no arquivo de backup.' };
+      }
+      if (exerciseLogIds.has(el.id)) {
+        return {
+          valid: false,
+          error: `Existem séries com ID duplicado (${el.id}) no arquivo de backup.`,
+        };
+      }
+      exerciseLogIds.add(el.id);
+
+      if (!sessionIds.has(el.session_id)) {
+        return {
+          valid: false,
+          error: `A série (${el.id}) pertence a uma sessão inexistente (${el.session_id}).`,
+        };
+      }
+      if (el.set_number < 1) {
+        return {
+          valid: false,
+          error: `Número de série inválido (${el.set_number}) no registro ${el.id}.`,
+        };
+      }
+      if (el.reps_completed < 0) {
+        return {
+          valid: false,
+          error: `Repetições negativas (${el.reps_completed}) no registro ${el.id}.`,
+        };
+      }
+      if (el.weight_kg < 0) {
+        return {
+          valid: false,
+          error: `Carga negativa (${el.weight_kg}) no registro ${el.id}.`,
+        };
       }
     }
   }
 
+  // 7. Peso corporal + unicidade + data válida + faixa weight_kg >= 0
+  const bodyWeightIds = new Set<number>();
   if (data.body_weight_logs !== undefined) {
     if (!Array.isArray(data.body_weight_logs)) {
       return { valid: false, error: 'Os registros de peso corporal estão corrompidos.' };
     }
-    for (const bw of data.body_weight_logs) {
-      if (
-        !bw ||
-        typeof bw !== 'object' ||
-        !isFiniteInt((bw as any).id) ||
-        !isNonEmptyString((bw as any).date) ||
-        !isFiniteNumber((bw as any).weight_kg)
-      ) {
+    for (const rawBw of data.body_weight_logs) {
+      if (!rawBw || typeof rawBw !== 'object') {
         return {
           valid: false,
           error: 'Existem registros de peso corporal inválidos no backup.',
+        };
+      }
+      const bw = rawBw as Record<string, unknown>;
+      if (
+        !isFiniteInt(bw.id) ||
+        !isValidDateString(bw.date) ||
+        !isFiniteNumber(bw.weight_kg)
+      ) {
+        return {
+          valid: false,
+          error: 'Existem registros de peso corporal com data ou valor inválido no backup.',
+        };
+      }
+      if (bodyWeightIds.has(bw.id)) {
+        return {
+          valid: false,
+          error: `Existem registros de peso corporal com ID duplicado (${bw.id}) no backup.`,
+        };
+      }
+      bodyWeightIds.add(bw.id);
+
+      if (bw.weight_kg < 0) {
+        return {
+          valid: false,
+          error: `Peso corporal negativo (${bw.weight_kg}) no registro ${bw.id}.`,
         };
       }
     }
@@ -349,8 +545,9 @@ export const localDbService = {
   ): number => {
     try {
       const res = db.runSync(
-        `INSERT INTO exercises (name, category, equipment, target_muscle, instructions, is_custom)
-         VALUES (?, ?, ?, ?, ?, 1);`,
+        `INSERT INTO exercises (
+          name, category, equipment, target_muscle, instructions, is_custom, catalog_key, user_modified
+        ) VALUES (?, ?, ?, ?, ?, 1, NULL, 0);`,
         [
           name.trim(),
           category.trim(),
@@ -1019,7 +1216,7 @@ export const localDbService = {
     }
   },
 
-  // --- ATUALIZAR EXERCÍCIO ---
+  // --- ATUALIZAR EXERCÍCIO (MARCA user_modified = 1 PARA PROTEGER CONTRA SYNC) ---
   updateExercise: (
     id: number,
     name: string,
@@ -1029,15 +1226,14 @@ export const localDbService = {
     try {
       if (equipment !== undefined) {
         db.runSync(
-          'UPDATE exercises SET name = ?, category = ?, equipment = ? WHERE id = ?;',
+          'UPDATE exercises SET name = ?, category = ?, equipment = ?, user_modified = 1 WHERE id = ?;',
           [name.trim(), category.trim(), equipment.trim(), id]
         );
       } else {
-        db.runSync('UPDATE exercises SET name = ?, category = ? WHERE id = ?;', [
-          name.trim(),
-          category.trim(),
-          id,
-        ]);
+        db.runSync(
+          'UPDATE exercises SET name = ?, category = ?, user_modified = 1 WHERE id = ?;',
+          [name.trim(), category.trim(), id]
+        );
       }
       return true;
     } catch (err) {
@@ -1070,7 +1266,7 @@ export const localDbService = {
     }
   },
 
-  // --- BACKUP & RESTAURAÇÃO DE DADOS (TRANSACIONAL E VALIDADO) ---
+  // --- BACKUP & RESTAURAÇÃO DE DADOS (TRANSACIONAL, REFERENCIAL E VALIDADO) ---
   exportDatabaseJSON: (): BackupData => {
     try {
       const safeQuery = <T>(query: string): T[] => {
@@ -1083,20 +1279,24 @@ export const localDbService = {
       };
 
       const exercises = safeQuery<Exercise>('SELECT * FROM exercises ORDER BY id ASC;');
-      const routines = safeQuery<any>('SELECT * FROM workout_routines ORDER BY id ASC;');
-      const routine_exercises = safeQuery<any>(
+      const routines = safeQuery<BackupRoutineRecord>(
+        'SELECT * FROM workout_routines ORDER BY id ASC;'
+      );
+      const routine_exercises = safeQuery<BackupRoutineExerciseRecord>(
         'SELECT * FROM routine_exercises ORDER BY id ASC;'
       );
-      const workout_sessions = safeQuery<any>(
+      const workout_sessions = safeQuery<BackupWorkoutSessionRecord>(
         'SELECT * FROM workout_sessions ORDER BY id ASC;'
       );
-      const exercise_logs = safeQuery<any>('SELECT * FROM exercise_logs ORDER BY id ASC;');
+      const exercise_logs = safeQuery<BackupExerciseLogRecord>(
+        'SELECT * FROM exercise_logs ORDER BY id ASC;'
+      );
       const body_weight_logs = safeQuery<BodyWeightLog>(
         'SELECT * FROM body_weight_logs ORDER BY id ASC;'
       );
 
       return {
-        version: 4,
+        version: MAX_SUPPORTED_BACKUP_VERSION,
         exportedAt: new Date().toISOString(),
         exercises,
         routines,
@@ -1134,9 +1334,16 @@ export const localDbService = {
           `);
 
           for (const ex of data.exercises) {
+            const catalogKey =
+              typeof ex.catalog_key === 'string' && ex.catalog_key.trim().length > 0
+                ? ex.catalog_key.trim()
+                : null;
+            const userModified = ex.user_modified ? 1 : 0;
+
             db.runSync(
-              `INSERT INTO exercises (id, name, category, equipment, target_muscle, instructions, gif_url, is_custom)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+              `INSERT INTO exercises (
+                id, name, category, equipment, target_muscle, instructions, gif_url, is_custom, catalog_key, user_modified
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
               [
                 ex.id,
                 ex.name.trim(),
@@ -1146,6 +1353,8 @@ export const localDbService = {
                 ex.instructions || '',
                 ex.gif_url ?? null,
                 ex.is_custom ?? 0,
+                catalogKey,
+                userModified,
               ]
             );
           }
@@ -1218,8 +1427,30 @@ export const localDbService = {
             }
           }
 
-          // Garante que novos exercícios do catálogo padrão existam sem afetar os importados
+          // Garante que novos exercícios do catálogo padrão existam sem afetar os importados/editados
           syncDefaultExercisesInCurrentTx();
+
+          db.execSync(`
+            CREATE TABLE IF NOT EXISTS app_meta (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL
+            );
+          `);
+          db.runSync(
+            `INSERT INTO app_meta (key, value) VALUES ('catalog_version', ?)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
+            [String(CATALOG_VERSION)]
+          );
+
+          // Checagem final de integridade referencial no SQLite antes do commit
+          const fkViolations = db.getAllSync<Record<string, unknown>>(
+            'PRAGMA foreign_key_check;'
+          );
+          if (Array.isArray(fkViolations) && fkViolations.length > 0) {
+            throw new Error(
+              'Falha na integridade referencial dos dados importados (PRAGMA foreign_key_check).'
+            );
+          }
         });
       } finally {
         db.execSync('PRAGMA foreign_keys = ON;');
@@ -1230,7 +1461,10 @@ export const localDbService = {
       console.error('Erro transacional ao importar backup (rollback executado):', err);
       return {
         success: false,
-        error: 'Falha ao gravar os dados do backup. Seus dados anteriores foram preservados.',
+        error:
+          err instanceof Error && err.message.includes('integridade referencial')
+            ? err.message
+            : 'Falha ao gravar os dados do backup. Seus dados anteriores foram preservados.',
       };
     }
   },
