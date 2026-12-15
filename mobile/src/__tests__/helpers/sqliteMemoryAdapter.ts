@@ -1,4 +1,4 @@
-import initSqlJs, { BindParams, Database as SqlJsDatabase, SqlJsStatic } from 'sql.js';
+import initSqlJs, { Database as SqlJsDatabase, SqlJsStatic } from 'sql.js';
 
 export type SQLiteBindParam = string | number | null | boolean | Uint8Array;
 export type SqlJsBindArray = Array<string | number | null | Uint8Array>;
@@ -74,7 +74,11 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
   ): SQLiteRunResult => {
     const db = ensureOpen();
     const bound = normalizeParams(params, extraArgs);
-    db.run(source, bound as BindParams);
+    if (bound.length > 0) {
+      db.run(source, bound);
+    } else {
+      db.run(source);
+    }
     const changes = db.getRowsModified();
     const idResult = db.exec('SELECT last_insert_rowid() AS id;');
     const lastInsertRowId =
@@ -97,10 +101,10 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
     const stmt = db.prepare(source);
     try {
       if (bound.length > 0) {
-        stmt.bind(bound as BindParams);
+        stmt.bind(bound);
       }
       if (stmt.step()) {
-        return stmt.getAsObject() as T;
+        return stmt.getAsObject() as unknown as T;
       }
       return null;
     } finally {
@@ -119,10 +123,10 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
     const rows: T[] = [];
     try {
       if (bound.length > 0) {
-        stmt.bind(bound as BindParams);
+        stmt.bind(bound);
       }
       while (stmt.step()) {
-        rows.push(stmt.getAsObject() as T);
+        rows.push(stmt.getAsObject() as unknown as T);
       }
       return rows;
     } finally {
