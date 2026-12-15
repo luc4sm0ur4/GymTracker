@@ -1,9 +1,24 @@
+import { useState, useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { settingsService } from '../../src/services/settingsService';
+import { getTranslations, AppLanguage } from '../../src/i18n/translations';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const [language, setLanguage] = useState<AppLanguage>(
+    () => settingsService.getSettings().language
+  );
+
+  useEffect(() => {
+    setLanguage(settingsService.getSettings().language);
+    return settingsService.subscribe((updated) => {
+      setLanguage(updated.language);
+    });
+  }, []);
+
+  const t = getTranslations(language);
 
   return (
     <Tabs
@@ -27,7 +42,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Início',
+          title: t.tabs.home,
+          tabBarAccessibilityLabel: t.tabs.home,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home" size={size} color={color as string} />
           ),
@@ -36,7 +52,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="exercises"
         options={{
-          title: 'Exercícios',
+          title: t.tabs.exercises,
+          tabBarAccessibilityLabel: t.tabs.exercises,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="barbell" size={size} color={color as string} />
           ),
@@ -45,7 +62,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="routines"
         options={{
-          title: 'Treinos',
+          title: t.tabs.routines,
+          tabBarAccessibilityLabel: t.tabs.routines,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="fitness" size={size} color={color as string} />
           ),
@@ -54,7 +72,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="progress"
         options={{
-          title: 'Progresso',
+          title: t.tabs.progress,
+          tabBarAccessibilityLabel: t.tabs.progress,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="stats-chart" size={size} color={color as string} />
           ),

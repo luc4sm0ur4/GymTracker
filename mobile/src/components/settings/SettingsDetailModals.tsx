@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppSettings, DEFAULT_SETTINGS } from '../../services/settingsService';
+import { getTranslations } from '../../i18n/translations';
 
 const REST_PRESETS = [30, 45, 60, 90, 120, 180];
 const WEEKLY_GOAL_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
@@ -36,6 +37,7 @@ export function SettingsDetailModals({
   onTestAlerts,
 }: SettingsDetailModalsProps) {
   const [nameDraft, setNameDraft] = useState(settings.athleteName);
+  const t = getTranslations(settings.language);
 
   useEffect(() => {
     if (activeModal === 'profile') {
@@ -61,23 +63,29 @@ export function SettingsDetailModals({
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Perfil do Atleta</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose}>
+              <Text style={styles.modalTitle}>{t.modals.athleteProfile}</Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t.modals.closeModalA11y}
+                onPress={onClose}
+              >
                 <Ionicons name="close" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalLabel}>NOME DE EXIBIÇÃO</Text>
+            <Text style={styles.modalLabel}>{t.modals.displayName}</Text>
             <TextInput
               style={styles.modalInput}
               value={nameDraft}
               onChangeText={setNameDraft}
-              placeholder="Seu nome ou apelido"
+              placeholder={t.modals.namePlaceholder}
               placeholderTextColor="#64748B"
+              accessibilityLabel={t.modals.displayName}
             />
 
             <Text style={[styles.modalLabel, { marginTop: 16 }]}>
-              META SEMANAL DE TREINOS ({settings.weeklyGoal}× / SEMANA)
+              {t.modals.weeklyWorkoutGoal(settings.weeklyGoal)}
             </Text>
             <View style={styles.goalRow}>
               {WEEKLY_GOAL_OPTIONS.map((days) => {
@@ -85,6 +93,9 @@ export function SettingsDetailModals({
                 return (
                   <TouchableOpacity
                     key={days}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${days}×`}
+                    accessibilityState={{ selected: active }}
                     style={[styles.goalChip, active && styles.goalChipActive]}
                     onPress={() => onUpdateSetting('weeklyGoal', days)}
                   >
@@ -96,8 +107,13 @@ export function SettingsDetailModals({
               })}
             </View>
 
-            <TouchableOpacity style={styles.primaryModalBtn} onPress={handleSaveAthleteName}>
-              <Text style={styles.primaryModalBtnText}>Salvar Perfil</Text>
+            <TouchableOpacity
+              style={styles.primaryModalBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.modals.saveProfile}
+              onPress={handleSaveAthleteName}
+            >
+              <Text style={styles.primaryModalBtnText}>{t.modals.saveProfile}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -113,26 +129,35 @@ export function SettingsDetailModals({
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Preferências de Treino</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose}>
+              <Text style={styles.modalTitle}>{t.modals.workoutPreferences}</Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t.modals.closeModalA11y}
+                onPress={onClose}
+              >
                 <Ionicons name="close" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalLabel}>DESCANSO PADRÃO ENTRE SÉRIES</Text>
+            <Text style={styles.modalLabel}>{t.modals.defaultRestBetweenSets}</Text>
             <View style={styles.presetsWrap}>
               {REST_PRESETS.map((secs) => {
                 const active = settings.defaultRestSeconds === secs;
+                const formatted = formatRestDuration(secs);
                 return (
                   <TouchableOpacity
                     key={secs}
+                    accessibilityRole="button"
+                    accessibilityLabel={formatted}
+                    accessibilityState={{ selected: active }}
                     style={[styles.presetChip, active && styles.presetChipActive]}
                     onPress={() => onUpdateSetting('defaultRestSeconds', secs)}
                   >
                     <Text
                       style={[styles.presetChipText, active && styles.presetChipTextActive]}
                     >
-                      {formatRestDuration(secs)}
+                      {formatted}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -143,12 +168,11 @@ export function SettingsDetailModals({
 
             <View style={styles.switchRow}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.switchTitle}>Iniciar Descanso Automaticamente</Text>
-                <Text style={styles.switchSub}>
-                  Dispara o temporizador assim que você conclui uma série
-                </Text>
+                <Text style={styles.switchTitle}>{t.modals.autoStartRest}</Text>
+                <Text style={styles.switchSub}>{t.modals.autoStartRestSub}</Text>
               </View>
               <Switch
+                accessibilityLabel={t.modals.autoStartRest}
                 value={settings.autoStartRestTimer}
                 onValueChange={(val) => onUpdateSetting('autoStartRestTimer', val)}
                 trackColor={{ false: '#1E293B', true: '#166534' }}
@@ -158,13 +182,18 @@ export function SettingsDetailModals({
 
             <View style={styles.modalDivider} />
 
-            <Text style={styles.modalLabel}>META SEMANAL ({settings.weeklyGoal} TREINOS)</Text>
+            <Text style={styles.modalLabel}>
+              {t.modals.weeklyWorkoutGoal(settings.weeklyGoal)}
+            </Text>
             <View style={styles.goalRow}>
               {WEEKLY_GOAL_OPTIONS.map((days) => {
                 const active = settings.weeklyGoal === days;
                 return (
                   <TouchableOpacity
                     key={days}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${days}×`}
+                    accessibilityState={{ selected: active }}
                     style={[styles.goalChip, active && styles.goalChipActive]}
                     onPress={() => onUpdateSetting('weeklyGoal', days)}
                   >
@@ -176,8 +205,13 @@ export function SettingsDetailModals({
               })}
             </View>
 
-            <TouchableOpacity style={styles.primaryModalBtn} onPress={onClose}>
-              <Text style={styles.primaryModalBtnText}>Concluir</Text>
+            <TouchableOpacity
+              style={styles.primaryModalBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.modals.done}
+              onPress={onClose}
+            >
+              <Text style={styles.primaryModalBtnText}>{t.modals.done}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -193,20 +227,24 @@ export function SettingsDetailModals({
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Alertas do Temporizador</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose}>
+              <Text style={styles.modalTitle}>{t.modals.timerAlertsTitle}</Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t.modals.closeModalA11y}
+                onPress={onClose}
+              >
                 <Ionicons name="close" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.switchRow}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.switchTitle}>Bip Sonoro</Text>
-                <Text style={styles.switchSub}>
-                  Aviso sonoro nos últimos 5 segundos e ao finalizar o descanso
-                </Text>
+                <Text style={styles.switchTitle}>{t.modals.beepSound}</Text>
+                <Text style={styles.switchSub}>{t.modals.beepSoundSub}</Text>
               </View>
               <Switch
+                accessibilityLabel={t.modals.beepSound}
                 value={settings.soundAlertEnabled}
                 onValueChange={(val) => onUpdateSetting('soundAlertEnabled', val)}
                 trackColor={{ false: '#1E293B', true: '#166534' }}
@@ -218,12 +256,11 @@ export function SettingsDetailModals({
 
             <View style={styles.switchRow}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.switchTitle}>Vibração Háptica</Text>
-                <Text style={styles.switchSub}>
-                  Pulso de vibração no aparelho ao zerar o cronômetro
-                </Text>
+                <Text style={styles.switchTitle}>{t.modals.hapticVibration}</Text>
+                <Text style={styles.switchSub}>{t.modals.hapticVibrationSub}</Text>
               </View>
               <Switch
+                accessibilityLabel={t.modals.hapticVibration}
                 value={settings.vibrationAlertEnabled}
                 onValueChange={(val) => onUpdateSetting('vibrationAlertEnabled', val)}
                 trackColor={{ false: '#1E293B', true: '#166534' }}
@@ -231,13 +268,23 @@ export function SettingsDetailModals({
               />
             </View>
 
-            <TouchableOpacity style={styles.secondaryModalBtn} onPress={onTestAlerts}>
+            <TouchableOpacity
+              style={styles.secondaryModalBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.modals.testAlertNow}
+              onPress={onTestAlerts}
+            >
               <Ionicons name="notifications-outline" size={17} color="#38BDF8" />
-              <Text style={styles.secondaryModalBtnText}>Testar Alerta Agora</Text>
+              <Text style={styles.secondaryModalBtnText}>{t.modals.testAlertNow}</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.primaryModalBtn} onPress={onClose}>
-              <Text style={styles.primaryModalBtnText}>Concluir</Text>
+            <TouchableOpacity
+              style={styles.primaryModalBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.modals.done}
+              onPress={onClose}
+            >
+              <Text style={styles.primaryModalBtnText}>{t.modals.done}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -253,33 +300,43 @@ export function SettingsDetailModals({
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Aparência e Início</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose}>
+              <Text style={styles.modalTitle}>{t.modals.appearanceTitle}</Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t.modals.closeModalA11y}
+                onPress={onClose}
+              >
                 <Ionicons name="close" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.infoPanel}>
               <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Tema Visual</Text>
+                <Text style={styles.infoPanelKey}>{t.modals.visualTheme}</Text>
                 <Text style={styles.infoPanelVal}>OLED Dark (#0B0E14)</Text>
               </View>
               <View style={styles.modalDivider} />
               <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Cor de Destaque</Text>
+                <Text style={styles.infoPanelKey}>{t.modals.accentColor}</Text>
                 <Text style={[styles.infoPanelVal, { color: '#00ff00' }]}>
-                  Verde Neon (#00FF00)
+                  {t.modals.accentColorVal}
                 </Text>
               </View>
               <View style={styles.modalDivider} />
               <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Animações de Exercício</Text>
-                <Text style={styles.infoPanelVal}>WebP Offline Embutido</Text>
+                <Text style={styles.infoPanelKey}>{t.modals.exerciseAnimations}</Text>
+                <Text style={styles.infoPanelVal}>{t.modals.exerciseAnimationsVal}</Text>
               </View>
             </View>
 
-            <TouchableOpacity style={styles.primaryModalBtn} onPress={onClose}>
-              <Text style={styles.primaryModalBtnText}>Fechar</Text>
+            <TouchableOpacity
+              style={styles.primaryModalBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.modals.close}
+              onPress={onClose}
+            >
+              <Text style={styles.primaryModalBtnText}>{t.modals.close}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -295,38 +352,50 @@ export function SettingsDetailModals({
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Sobre o GymTracker PRO</Text>
-              <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose}>
+              <Text style={styles.modalTitle}>{t.modals.aboutTitle}</Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t.modals.closeModalA11y}
+                onPress={onClose}
+              >
                 <Ionicons name="close" size={20} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.infoPanel}>
               <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Versão</Text>
+                <Text style={styles.infoPanelKey}>{t.modals.version}</Text>
                 <Text style={styles.infoPanelVal}>1.0.0 PRO</Text>
               </View>
               <View style={styles.modalDivider} />
               <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Arquitetura</Text>
-                <Text style={styles.infoPanelVal}>100% Offline (SQLite Local)</Text>
+                <Text style={styles.infoPanelKey}>{t.modals.architecture}</Text>
+                <Text style={styles.infoPanelVal}>{t.modals.architectureVal}</Text>
               </View>
               <View style={styles.modalDivider} />
               <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Catálogo Embutido</Text>
-                <Text style={styles.infoPanelVal}>{catalogStats.exercises} exercícios</Text>
-              </View>
-              <View style={styles.modalDivider} />
-              <View style={styles.infoPanelRow}>
-                <Text style={styles.infoPanelKey}>Rotinas Salvas</Text>
+                <Text style={styles.infoPanelKey}>{t.modals.embeddedCatalog}</Text>
                 <Text style={styles.infoPanelVal}>
-                  {catalogStats.routines} {catalogStats.routines === 1 ? 'rotina' : 'rotinas'}
+                  {t.modals.exercisesCount(catalogStats.exercises)}
+                </Text>
+              </View>
+              <View style={styles.modalDivider} />
+              <View style={styles.infoPanelRow}>
+                <Text style={styles.infoPanelKey}>{t.modals.savedRoutines}</Text>
+                <Text style={styles.infoPanelVal}>
+                  {t.modals.routinesCount(catalogStats.routines)}
                 </Text>
               </View>
             </View>
 
-            <TouchableOpacity style={styles.primaryModalBtn} onPress={onClose}>
-              <Text style={styles.primaryModalBtnText}>Fechar</Text>
+            <TouchableOpacity
+              style={styles.primaryModalBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.modals.close}
+              onPress={onClose}
+            >
+              <Text style={styles.primaryModalBtnText}>{t.modals.close}</Text>
             </TouchableOpacity>
           </View>
         </View>

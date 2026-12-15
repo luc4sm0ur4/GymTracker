@@ -29,6 +29,7 @@ import {
 import { EditRoutineExerciseModal } from '../../src/components/workout/EditRoutineExerciseModal';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { PlateCalculatorModal } from '../../src/components/PlateCalculatorModal';
+import { getTranslations, AppLanguage } from '../../src/i18n/translations';
 
 const SET_TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'dropset', 'failure'];
 
@@ -40,11 +41,13 @@ interface WorkoutDraftPayload {
 
 interface RestTimerBarProps {
   restTimeLeft: number;
+  language: AppLanguage;
   onAddTime: (seconds: number) => void;
   onCancel: () => void;
 }
 
-function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) {
+function RestTimerBar({ restTimeLeft, language, onAddTime, onCancel }: RestTimerBarProps) {
+  const t = getTranslations(language);
   const minutes = Math.floor(restTimeLeft / 60);
   const seconds = restTimeLeft % 60;
   const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
@@ -67,12 +70,16 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
         paddingVertical: 10,
       }}
     >
-      <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: 'bold' }}>DESCANSO</Text>
+      <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: 'bold' }}>
+        {t.workout.restLabel}
+      </Text>
       <Text style={{ color: '#00ff00', fontSize: 20, fontWeight: 'bold' }}>
         {formattedTime}
       </Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t.workout.addRestA11y}
           onPress={() => onAddTime(15)}
           style={{
             backgroundColor: '#1E293B',
@@ -84,6 +91,8 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
           <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>+15s</Text>
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t.workout.closeRestA11y}
           onPress={onCancel}
           style={{
             backgroundColor: '#1E293B',
@@ -92,7 +101,7 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
             borderRadius: 8,
           }}
         >
-          <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>Fechar</Text>
+          <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>{t.workout.closeRest}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -111,7 +120,11 @@ export default function WorkoutSessionScreen() {
   const [weightUnit, setWeightUnit] = useState<WeightUnit>(
     () => settingsService.getSettings().weightUnit
   );
+  const [language, setLanguage] = useState<AppLanguage>(
+    () => settingsService.getSettings().language
+  );
   const activeUnitRef = useRef<WeightUnit>(weightUnit);
+  const t = getTranslations(language);
 
   // Controle de ciclo de vida do rascunho
   const hasHydratedDraftRef = useRef(false);
@@ -162,11 +175,14 @@ export default function WorkoutSessionScreen() {
     formatElapsed,
   } = useWorkoutTimers({ onAppBackground: flushDraftNow });
 
-  // Sincroniza unidade de carga caso o usuário altere nas Configurações durante o treino
+  // Sincroniza unidade de carga e idioma caso o usuário altere nas Configurações durante o treino
   useFocusEffect(
     useCallback(() => {
-      const latestUnit = settingsService.getSettings().weightUnit;
+      const latestPrefs = settingsService.getSettings();
+      const latestUnit = latestPrefs.weightUnit;
       const previousUnit = activeUnitRef.current;
+
+      setLanguage(latestPrefs.language);
 
       if (latestUnit !== previousUnit) {
         setSessionLogs((prevLogs) => {
@@ -232,8 +248,10 @@ export default function WorkoutSessionScreen() {
     if (!routineId) return;
     try {
       const prefs = settingsService.getSettings();
+      const strings = getTranslations(prefs.language);
       activeUnitRef.current = prefs.weightUnit;
       setWeightUnit(prefs.weightUnit);
+      setLanguage(prefs.language);
 
       const data = localDbService.getRoutineById(routineId);
       if (data) {
@@ -302,18 +320,18 @@ export default function WorkoutSessionScreen() {
             }
           } else if (existingDraft && existingDraft.routineId !== routineId) {
             Alert.alert(
-              'Treino em Andamento',
-              `Você possui um treino não finalizado de "${existingDraft.routineName}". Deseja retomá-lo ou descartá-lo para iniciar "${data.name}"?`,
+              strings.workout.inProgressTitle,
+              strings.workout.inProgressMsg(existingDraft.routineName, data.name),
               [
                 {
-                  text: 'Retomar Anterior',
+                  text: strings.workout.resumePrevious,
                   onPress: () => {
                     isFinalizedOrDiscardedRef.current = true;
                     router.replace(`/workout/${existingDraft.routineId}`);
                   },
                 },
                 {
-                  text: 'Iniciar Este Treino',
+                  text: strings.workout.startThisWorkout,
                   style: 'destructive',
                   onPress: () => {
                     localDbService.clearActiveWorkoutDraft();
@@ -401,31 +419,27 @@ export default function WorkoutSessionScreen() {
       return;
     }
 
-    Alert.alert(
-      'Sair do Treino',
-      'Deseja manter o progresso salvo para retomar depois ou descartar este treino?',
-      [
-        { text: 'Continuar Treinando', style: 'cancel' },
-        {
-          text: 'Salvar e Sair',
-          onPress: () => {
-            flushDraftNow();
-            router.back();
-          },
+    Alert.alert(t.workout.exitTitle, t.workout.exitMsg, [
+      { text: t.workout.continueTraining, style: 'cancel' },
+      {
+        text: t.workout.saveAndExit,
+        onPress: () => {
+          flushDraftNow();
+          router.back();
         },
-        {
-          text: 'Descartar Treino',
-          style: 'destructive',
-          onPress: () => {
-            isFinalizedOrDiscardedRef.current = true;
-            clearRestReference();
-            localDbService.clearActiveWorkoutDraft();
-            router.back();
-          },
+      },
+      {
+        text: t.workout.discardWorkout,
+        style: 'destructive',
+        onPress: () => {
+          isFinalizedOrDiscardedRef.current = true;
+          clearRestReference();
+          localDbService.clearActiveWorkoutDraft();
+          router.back();
         },
-      ]
-    );
-  }, [sessionLogs, flushDraftNow, clearRestReference, router]);
+      },
+    ]);
+  }, [sessionLogs, flushDraftNow, clearRestReference, router, t.workout]);
 
   useEffect(() => {
     const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -542,10 +556,10 @@ export default function WorkoutSessionScreen() {
   };
 
   const handleRemoveExercise = (routineExerciseId: number, exerciseName: string) => {
-    Alert.alert('Remover Exercício', `Deseja remover "${exerciseName}" deste treino?`, [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t.workout.removeExerciseTitle, t.workout.removeExerciseMsg(exerciseName), [
+      { text: t.workout.cancel, style: 'cancel' },
       {
-        text: 'Remover',
+        text: t.workout.remove,
         style: 'destructive',
         onPress: () => {
           localDbService.deleteRoutineExercise(routineExerciseId);
@@ -567,7 +581,7 @@ export default function WorkoutSessionScreen() {
       loadRoutineData();
     } catch (error) {
       console.error('Erro ao atualizar metas:', error);
-      Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+      Alert.alert(t.workout.saveErrorTitle, t.workout.updateTargetsError);
     }
   };
 
@@ -670,10 +684,7 @@ export default function WorkoutSessionScreen() {
     });
 
     if (flattenedLogs.length === 0) {
-      Alert.alert(
-        'Sessão Vazia',
-        'Marque pelo menos uma série como concluída antes de finalizar.'
-      );
+      Alert.alert(t.workout.emptySessionTitle, t.workout.emptySessionMsg);
       return;
     }
 
@@ -693,13 +704,13 @@ export default function WorkoutSessionScreen() {
         flattenedLogs
       );
 
-      Alert.alert('Treino Concluído! 🎉', 'Sua sessão foi registrada no histórico.', [
+      Alert.alert(t.workout.workoutDoneTitle, t.workout.workoutDoneMsg, [
         { text: 'OK', onPress: () => router.replace('/') },
       ]);
     } catch (error) {
       isFinalizedOrDiscardedRef.current = false;
       console.error('Erro ao salvar sessão:', error);
-      Alert.alert('Erro', 'Não foi possível registrar o treino.');
+      Alert.alert(t.workout.saveErrorTitle, t.workout.saveErrorMsg);
     }
   };
 
@@ -715,7 +726,11 @@ export default function WorkoutSessionScreen() {
     <View style={styles.container}>
       {/* Cabeçalho */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleRequestExit}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t.workout.exitWorkoutA11y}
+          onPress={handleRequestExit}
+        >
           <Ionicons name="close" size={28} color="#FFFFFF" />
         </TouchableOpacity>
 
@@ -732,13 +747,20 @@ export default function WorkoutSessionScreen() {
         <View style={styles.headerRight}>
           <TouchableOpacity
             style={styles.calcHeaderBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t.workout.plateCalcA11y}
             onPress={handleOpenStandalonePlateCalc}
           >
             <Ionicons name="calculator-outline" size={19} color="#38BDF8" />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleFinishWorkout} style={styles.finishHeaderBtn}>
-            <Text style={styles.finishHeaderBtnText}>Concluir</Text>
+          <TouchableOpacity
+            onPress={handleFinishWorkout}
+            style={styles.finishHeaderBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t.workout.finishWorkoutA11y}
+          >
+            <Text style={styles.finishHeaderBtnText}>{t.workout.finishWorkout}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -751,18 +773,18 @@ export default function WorkoutSessionScreen() {
         ]}
       >
         <View style={styles.setTypeLegendBar}>
-          <Text style={styles.setTypeLegendHint}>Toque no nº da série:</Text>
+          <Text style={styles.setTypeLegendHint}>{t.workout.tapSetHint}</Text>
           <Text style={styles.setTypeLegendItem}>
-            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>1</Text> Normal
+            <Text style={{ color: '#FFFFFF', fontWeight: 'bold' }}>1</Text> {t.workout.normal}
           </Text>
           <Text style={styles.setTypeLegendItem}>
-            <Text style={{ color: '#F59E0B', fontWeight: 'bold' }}>W</Text> Aquec.
+            <Text style={{ color: '#F59E0B', fontWeight: 'bold' }}>W</Text> {t.workout.warmup}
           </Text>
           <Text style={styles.setTypeLegendItem}>
-            <Text style={{ color: '#A855F7', fontWeight: 'bold' }}>D</Text> Drop
+            <Text style={{ color: '#A855F7', fontWeight: 'bold' }}>D</Text> {t.workout.dropset}
           </Text>
           <Text style={styles.setTypeLegendItem}>
-            <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>F</Text> Falha
+            <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>F</Text> {t.workout.failure}
           </Text>
         </View>
 
@@ -776,6 +798,7 @@ export default function WorkoutSessionScreen() {
             storedPrKg={exercisePRs[ex.exercise_id] || 0}
             prevSessionLogs={lastPerformances[ex.exercise_id] || []}
             weightUnit={weightUnit}
+            language={language}
             onInspectExercise={handleOpenExerciseDetail}
             onOpenPlateCalc={handleOpenExercisePlateCalc}
             onMoveExercise={handleMoveExercise}
@@ -793,6 +816,7 @@ export default function WorkoutSessionScreen() {
       {restTimeLeft !== null && (
         <RestTimerBar
           restTimeLeft={restTimeLeft}
+          language={language}
           onAddTime={addRestTime}
           onCancel={cancelRestTimer}
         />

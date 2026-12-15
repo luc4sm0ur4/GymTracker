@@ -17,6 +17,7 @@ import {
   ONE_RM_FORMULAS,
   WeightUnit,
   OneRmFormula,
+  AppLanguage,
 } from '../src/services/settingsService';
 import { localDbService } from '../src/services/localDbService';
 import { alertService } from '../src/services/alertService';
@@ -28,13 +29,9 @@ import {
   SettingsDetailModals,
   DetailModalType,
 } from '../src/components/settings/SettingsDetailModals';
+import { getTranslations } from '../src/i18n/translations';
 
-type ActiveModalType = DetailModalType | 'unit' | 'formula';
-
-const UNIT_OPTIONS: BefitPillOption[] = [
-  { id: 'kg', title: 'kg', subtitle: 'Quilogramas' },
-  { id: 'lb', title: 'lb', subtitle: 'Libras' },
-];
+type ActiveModalType = DetailModalType | 'unit' | 'formula' | 'language';
 
 const FORMULA_OPTIONS: BefitPillOption[] = ONE_RM_FORMULAS.map((formula) => ({
   id: formula.id,
@@ -42,6 +39,11 @@ const FORMULA_OPTIONS: BefitPillOption[] = ONE_RM_FORMULAS.map((formula) => ({
   subtitle: formula.equation,
   subtitleAccent: true,
 }));
+
+const LANGUAGE_OPTIONS: BefitPillOption[] = [
+  { id: 'pt-BR', title: 'Português', subtitle: 'Português (Brasil)' },
+  { id: 'en', title: 'English', subtitle: 'English (US)' },
+];
 
 const formatRestDuration = (seconds: number) => {
   const mins = Math.floor(seconds / 60);
@@ -55,6 +57,16 @@ export default function SettingsScreen() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
   const [catalogStats, setCatalogStats] = useState({ exercises: 201, routines: 0 });
+
+  const t = useMemo(() => getTranslations(settings.language), [settings.language]);
+
+  const unitOptions: BefitPillOption[] = useMemo(
+    () => [
+      { id: 'kg', title: 'kg', subtitle: t.settings.unitKgSub },
+      { id: 'lb', title: 'lb', subtitle: t.settings.unitLbSub },
+    ],
+    [t.settings.unitKgSub, t.settings.unitLbSub]
+  );
 
   const loadSettingsData = useCallback(() => {
     const current = settingsService.getSettings();
@@ -82,10 +94,7 @@ export default function SettingsScreen() {
 
   const handleTestAlerts = async () => {
     if (!settings.soundAlertEnabled && !settings.vibrationAlertEnabled) {
-      Alert.alert(
-        'Alertas Silenciados',
-        'Ative o bip sonoro ou a vibração acima para testar o aviso do temporizador.'
-      );
+      Alert.alert(t.settings.alertsSilencedTitle, t.settings.alertsSilencedMsg);
       return;
     }
 
@@ -95,18 +104,28 @@ export default function SettingsScreen() {
 
   const alertsStatusText = useMemo(() => {
     if (settings.soundAlertEnabled && settings.vibrationAlertEnabled) {
-      return 'Som e Vibração';
+      return t.settings.soundAndVibration;
     }
-    if (settings.soundAlertEnabled) return 'Som';
-    if (settings.vibrationAlertEnabled) return 'Vibração';
-    return 'Silencioso';
-  }, [settings.soundAlertEnabled, settings.vibrationAlertEnabled]);
+    if (settings.soundAlertEnabled) return t.settings.soundOnly;
+    if (settings.vibrationAlertEnabled) return t.settings.vibrationOnly;
+    return t.settings.silent;
+  }, [
+    settings.soundAlertEnabled,
+    settings.vibrationAlertEnabled,
+    t.settings.soundAndVibration,
+    t.settings.soundOnly,
+    t.settings.vibrationOnly,
+    t.settings.silent,
+  ]);
 
-  const workoutStatusText = useMemo(() => {
-    const timeLabel = `${formatRestDuration(settings.defaultRestSeconds)} de descanso`;
-    const timerMode = settings.autoStartRestTimer ? 'Auto' : 'Manual';
-    return `${timeLabel} • ${timerMode}`;
-  }, [settings.defaultRestSeconds, settings.autoStartRestTimer]);
+  const workoutStatusText = useMemo(
+    () =>
+      t.settings.restStatus(
+        formatRestDuration(settings.defaultRestSeconds),
+        settings.autoStartRestTimer
+      ),
+    [settings.defaultRestSeconds, settings.autoStartRestTimer, t.settings]
+  );
 
   const activeFormulaLabel = useMemo(
     () => settingsService.getOneRmFormulaLabel(settings.oneRmFormula),
@@ -123,24 +142,30 @@ export default function SettingsScreen() {
   );
 
   const showProfileCard = matchesSearch(
-    `${settings.athleteName} perfil atleta meta semanal ${settings.weeklyGoal} dados locais`
+    `${settings.athleteName} perfil profile atleta athlete meta goal ${settings.weeklyGoal}`
   );
   const showWorkoutRow = matchesSearch(
-    `treino descanso temporizador auto meta semanal ${workoutStatusText}`
+    `treino workout descanso rest temporizador timer auto meta goal ${workoutStatusText}`
   );
   const showAlertsRow = matchesSearch(
-    `alertas do temporizador som bip vibracao haptica ${alertsStatusText}`
+    `alertas alerts temporizador timer som sound bip beep vibracao vibration ${alertsStatusText}`
   );
   const showUnitRow = matchesSearch(
-    'unidade de carga medida peso kg quilogramas lb libra libras'
+    'unidade weight unit carga medida peso kg quilogramas kilograms lb libra libras pounds'
   );
-  const showFormulaRow = matchesSearch('formula de 1rm estimado calculo epley brzycki lander');
-  const showLanguageRow = matchesSearch('idioma portugues brasil');
-  const showAppearanceRow = matchesSearch('aparencia e inicio tema escuro verde neon');
+  const showFormulaRow = matchesSearch(
+    'formula de 1rm estimado calculo calculation epley brzycki lander'
+  );
+  const showLanguageRow = matchesSearch('idioma language portugues english brasil');
+  const showAppearanceRow = matchesSearch(
+    'aparencia appearance inicio home tema theme escuro dark verde green'
+  );
   const showBackupRow = matchesSearch(
-    'dados e backup exportar importar json restaurar resetar'
+    'dados data backup exportar export importar import json restaurar restore resetar reset'
   );
-  const showAboutRow = matchesSearch('sobre e atualizacoes versao v1.0.0 pro offline sqlite');
+  const showAboutRow = matchesSearch(
+    'sobre about atualizacoes updates versao version v1.0.0 pro'
+  );
 
   const showPreferencesGroup =
     showUnitRow || showFormulaRow || showLanguageRow || showAppearanceRow;
@@ -154,31 +179,43 @@ export default function SettingsScreen() {
     showAboutRow;
 
   const detailModalType: DetailModalType =
-    activeModal === 'unit' || activeModal === 'formula' ? null : activeModal;
+    activeModal === 'unit' || activeModal === 'formula' || activeModal === 'language'
+      ? null
+      : activeModal;
 
   return (
     <View style={styles.container}>
       {/* Botão Voltar */}
-      <TouchableOpacity style={styles.backHeader} onPress={() => router.back()}>
+      <TouchableOpacity
+        style={styles.backHeader}
+        accessibilityRole="button"
+        accessibilityLabel={t.settings.backHome}
+        onPress={() => router.back()}
+      >
         <Ionicons name="chevron-back" size={22} color="#00ff00" />
-        <Text style={styles.backHeaderText}>Início</Text>
+        <Text style={styles.backHeaderText}>{t.settings.backHome}</Text>
       </TouchableOpacity>
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.pageTitle}>Configurações</Text>
+        <Text style={styles.pageTitle}>{t.settings.title}</Text>
 
         {/* Barra de Pesquisa */}
         <View style={styles.searchBox}>
           <Ionicons name="search" size={18} color="#64748B" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Buscar..."
+            placeholder={t.settings.searchPlaceholder}
             placeholderTextColor="#64748B"
+            accessibilityLabel={t.settings.searchPlaceholder}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t.settings.clearSearchA11y}
+              onPress={() => setSearchQuery('')}
+            >
               <Ionicons name="close-circle" size={18} color="#64748B" />
             </TouchableOpacity>
           )}
@@ -187,9 +224,7 @@ export default function SettingsScreen() {
         {!hasAnyResult && (
           <View style={styles.emptySearch}>
             <Ionicons name="search-outline" size={34} color="#334155" />
-            <Text style={styles.emptySearchText}>
-              Nenhuma configuração encontrada para &quot;{searchQuery}&quot;
-            </Text>
+            <Text style={styles.emptySearchText}>{t.settings.noResults(searchQuery)}</Text>
           </View>
         )}
 
@@ -199,6 +234,8 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={styles.rowItem}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${settings.athleteName}, ${t.settings.goalSummary(settings.weeklyGoal)}`}
               onPress={() => setActiveModal('profile')}
             >
               <View style={styles.iconBox}>
@@ -207,7 +244,7 @@ export default function SettingsScreen() {
               <View style={styles.rowTextGroup}>
                 <Text style={styles.rowTitle}>{settings.athleteName}</Text>
                 <Text style={styles.rowSub}>
-                  Meta: {settings.weeklyGoal}× por semana • Offline-first
+                  {t.settings.goalSummary(settings.weeklyGoal)}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#64748B" />
@@ -222,13 +259,15 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.workout}: ${workoutStatusText}`}
                 onPress={() => setActiveModal('workout')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#10B981' }]}>
                   <Ionicons name="play" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Treino</Text>
+                  <Text style={styles.rowTitle}>{t.settings.workout}</Text>
                 </View>
                 <Text style={styles.rowStatusText}>{workoutStatusText}</Text>
                 <Ionicons name="chevron-forward" size={18} color="#64748B" />
@@ -241,13 +280,15 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.timerAlerts}: ${alertsStatusText}`}
                 onPress={() => setActiveModal('alerts')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#EF4444' }]}>
                   <Ionicons name="volume-high" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Alertas do temporizador</Text>
+                  <Text style={styles.rowTitle}>{t.settings.timerAlerts}</Text>
                 </View>
                 <Text style={styles.rowStatusText}>{alertsStatusText}</Text>
                 <Ionicons name="chevron-forward" size={18} color="#64748B" />
@@ -263,13 +304,15 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.weightUnit}: ${settings.weightUnit}`}
                 onPress={() => setActiveModal('unit')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#F59E0B' }]}>
                   <Ionicons name="barbell-outline" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Unidade de carga</Text>
+                  <Text style={styles.rowTitle}>{t.settings.weightUnit}</Text>
                 </View>
                 <Text style={styles.rowStatusText}>{settings.weightUnit}</Text>
               </TouchableOpacity>
@@ -281,13 +324,15 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.oneRmFormula}: ${activeFormulaLabel}`}
                 onPress={() => setActiveModal('formula')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#06B6D4' }]}>
                   <Ionicons name="calculator-outline" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Fórmula de 1RM</Text>
+                  <Text style={styles.rowTitle}>{t.settings.oneRmFormula}</Text>
                 </View>
                 <Text style={styles.rowStatusText}>{activeFormulaLabel}</Text>
               </TouchableOpacity>
@@ -298,15 +343,21 @@ export default function SettingsScreen() {
             )}
 
             {showLanguageRow && (
-              <View style={styles.rowItem}>
+              <TouchableOpacity
+                style={styles.rowItem}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.language}: ${t.settings.languageDisplayName}`}
+                onPress={() => setActiveModal('language')}
+              >
                 <View style={[styles.iconBox, { backgroundColor: '#3B82F6' }]}>
                   <Ionicons name="language-outline" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Idioma</Text>
+                  <Text style={styles.rowTitle}>{t.settings.language}</Text>
                 </View>
-                <Text style={styles.rowStatusText}>Português</Text>
-              </View>
+                <Text style={styles.rowStatusText}>{t.settings.languageDisplayName}</Text>
+              </TouchableOpacity>
             )}
 
             {(showUnitRow || showFormulaRow || showLanguageRow) && showAppearanceRow && (
@@ -317,15 +368,17 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.appearanceAndHome}: ${t.settings.darkGreen}`}
                 onPress={() => setActiveModal('appearance')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#8B5CF6' }]}>
                   <Ionicons name="color-palette" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Aparência e Início</Text>
+                  <Text style={styles.rowTitle}>{t.settings.appearanceAndHome}</Text>
                 </View>
-                <Text style={styles.rowStatusText}>Escuro • Verde</Text>
+                <Text style={styles.rowStatusText}>{t.settings.darkGreen}</Text>
                 <Ionicons name="chevron-forward" size={18} color="#64748B" />
               </TouchableOpacity>
             )}
@@ -339,13 +392,15 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={t.settings.dataAndBackup}
                 onPress={() => router.push('/settings/data-backup')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#3B82F6' }]}>
                   <Ionicons name="folder-open" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Dados e backup</Text>
+                  <Text style={styles.rowTitle}>{t.settings.dataAndBackup}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#64748B" />
               </TouchableOpacity>
@@ -357,13 +412,15 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 style={styles.rowItem}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.settings.aboutAndUpdates}: v1.0.0 PRO`}
                 onPress={() => setActiveModal('about')}
               >
                 <View style={[styles.iconBox, { backgroundColor: '#64748B' }]}>
                   <Ionicons name="information-circle" size={16} color="#FFFFFF" />
                 </View>
                 <View style={styles.rowTextGroup}>
-                  <Text style={styles.rowTitle}>Sobre e atualizações</Text>
+                  <Text style={styles.rowTitle}>{t.settings.aboutAndUpdates}</Text>
                 </View>
                 <Text style={styles.rowStatusText}>v1.0.0 PRO</Text>
                 <Ionicons name="chevron-forward" size={18} color="#64748B" />
@@ -377,8 +434,8 @@ export default function SettingsScreen() {
 
       <BefitBottomSheetModal
         visible={activeModal === 'unit'}
-        title="Unidade de Carga"
-        options={UNIT_OPTIONS}
+        title={t.settings.unitModalTitle}
+        options={unitOptions}
         selectedId={settings.weightUnit}
         onSelect={(id) => handleUpdateSetting('weightUnit', id as WeightUnit)}
         onClose={() => setActiveModal(null)}
@@ -386,10 +443,19 @@ export default function SettingsScreen() {
 
       <BefitBottomSheetModal
         visible={activeModal === 'formula'}
-        title="Fórmula de 1RM"
+        title={t.settings.formulaModalTitle}
         options={FORMULA_OPTIONS}
         selectedId={settings.oneRmFormula}
         onSelect={(id) => handleUpdateSetting('oneRmFormula', id as OneRmFormula)}
+        onClose={() => setActiveModal(null)}
+      />
+
+      <BefitBottomSheetModal
+        visible={activeModal === 'language'}
+        title={t.settings.languageModalTitle}
+        options={LANGUAGE_OPTIONS}
+        selectedId={settings.language}
+        onSelect={(id) => handleUpdateSetting('language', id as AppLanguage)}
         onClose={() => setActiveModal(null)}
       />
 

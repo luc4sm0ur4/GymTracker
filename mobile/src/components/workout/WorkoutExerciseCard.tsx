@@ -5,6 +5,7 @@ import { RoutineExercise, ExerciseLog, SetType } from '../../services/localDbSer
 import { settingsService, WeightUnit } from '../../services/settingsService';
 import { ExerciseMediaPreview } from '../ExerciseMediaPreview';
 import { evaluatePersonalRecord, parseNumericInput } from '../../utils/workoutMetrics';
+import { getTranslations, AppLanguage } from '../../i18n/translations';
 
 export interface DraftSetItem {
   set_number: number;
@@ -52,6 +53,7 @@ interface WorkoutExerciseCardProps {
   storedPrKg: number;
   prevSessionLogs: ExerciseLog[];
   weightUnit: WeightUnit;
+  language?: AppLanguage;
   onInspectExercise: (ex: RoutineExercise) => void;
   onOpenPlateCalc: (ex: RoutineExercise) => void;
   onMoveExercise: (routineExerciseId: number, direction: 'up' | 'down') => void;
@@ -81,6 +83,7 @@ export function WorkoutExerciseCard({
   storedPrKg,
   prevSessionLogs,
   weightUnit,
+  language = 'pt-BR',
   onInspectExercise,
   onOpenPlateCalc,
   onMoveExercise,
@@ -92,6 +95,9 @@ export function WorkoutExerciseCard({
   onPropagateSetWeight,
   onToggleSetCompleted,
 }: WorkoutExerciseCardProps) {
+  const t = getTranslations(language);
+  const exerciseName = exercise.exercise_details.name;
+
   const normalizedSetsForPr = logs.map((s) => ({
     weight_kg: settingsService.fromDisplayWeight(parseNumericInput(s.weight_kg), weightUnit),
     reps_completed: s.reps_completed,
@@ -105,6 +111,13 @@ export function WorkoutExerciseCard({
   );
   const prDisplay = settingsService.toDisplayWeight(effectivePrKg, weightUnit);
 
+  const setTypeNames: Record<SetType, string> = {
+    normal: t.workout.normal,
+    warmup: t.workout.warmup,
+    dropset: t.workout.dropset,
+    failure: t.workout.failure,
+  };
+
   return (
     <View style={styles.exerciseCard}>
       {/* Topo do Card */}
@@ -112,18 +125,20 @@ export function WorkoutExerciseCard({
         <TouchableOpacity
           activeOpacity={0.8}
           style={styles.mediaThumbBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t.workout.inspectExerciseA11y(exerciseName)}
           onPress={() => onInspectExercise(exercise)}
         >
           <ExerciseMediaPreview
             exerciseId={exercise.exercise_id}
-            exerciseName={exercise.exercise_details.name}
+            exerciseName={exerciseName}
             category={exercise.exercise_details.category || 'Peito'}
             variant="thumbnail"
           />
         </TouchableOpacity>
 
         <View style={styles.exerciseTitleBlock}>
-          <Text style={styles.exerciseName}>{exercise.exercise_details.name}</Text>
+          <Text style={styles.exerciseName}>{exerciseName}</Text>
 
           <View style={styles.metaRow}>
             <Text style={styles.exerciseCategory}>
@@ -138,17 +153,19 @@ export function WorkoutExerciseCard({
               />
               <Text style={[styles.prBadgeText, isNewSessionPR && { color: '#00ff00' }]}>
                 {isNewSessionPR
-                  ? `NOVO PR: ${prDisplay} ${weightUnit}`
+                  ? `${t.workout.newPr}: ${prDisplay} ${weightUnit}`
                   : `PR: ${prDisplay > 0 ? `${prDisplay} ${weightUnit}` : '—'}`}
               </Text>
             </View>
 
             <TouchableOpacity
               style={styles.cardCalcBadge}
+              accessibilityRole="button"
+              accessibilityLabel={`${t.workout.plates} - ${exerciseName}`}
               onPress={() => onOpenPlateCalc(exercise)}
             >
               <Ionicons name="calculator-outline" size={12} color="#38BDF8" />
-              <Text style={styles.cardCalcText}>Anilhas</Text>
+              <Text style={styles.cardCalcText}>{t.workout.plates}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -158,6 +175,9 @@ export function WorkoutExerciseCard({
           <View style={styles.actionRow}>
             <TouchableOpacity
               disabled={isFirst}
+              accessibilityRole="button"
+              accessibilityLabel={t.workout.moveUpA11y(exerciseName)}
+              accessibilityState={{ disabled: isFirst }}
               onPress={() => onMoveExercise(exercise.id, 'up')}
               style={[styles.actionBtn, isFirst && styles.actionBtnDisabled]}
             >
@@ -166,6 +186,9 @@ export function WorkoutExerciseCard({
 
             <TouchableOpacity
               disabled={isLast}
+              accessibilityRole="button"
+              accessibilityLabel={t.workout.moveDownA11y(exerciseName)}
+              accessibilityState={{ disabled: isLast }}
               onPress={() => onMoveExercise(exercise.id, 'down')}
               style={[styles.actionBtn, isLast && styles.actionBtnDisabled]}
             >
@@ -176,6 +199,8 @@ export function WorkoutExerciseCard({
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.actionBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t.workout.editTargetsA11y(exerciseName)}
               onPress={() => onOpenEditModal(exercise)}
             >
               <Ionicons name="create-outline" size={14} color="#00ff00" />
@@ -183,7 +208,9 @@ export function WorkoutExerciseCard({
 
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => onRemoveExercise(exercise.id, exercise.exercise_details.name)}
+              accessibilityRole="button"
+              accessibilityLabel={t.workout.removeExerciseA11y(exerciseName)}
+              onPress={() => onRemoveExercise(exercise.id, exerciseName)}
             >
               <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
             </TouchableOpacity>
@@ -193,11 +220,13 @@ export function WorkoutExerciseCard({
 
       {/* Tabela de Séries */}
       <View style={styles.setsTableHeader}>
-        <Text style={[styles.colLabel, { width: 34 }]}>SÉRIE</Text>
-        <Text style={[styles.colLabel, { width: 76 }]}>ANTERIOR</Text>
+        <Text style={[styles.colLabel, { width: 34 }]}>{t.workout.setCol}</Text>
+        <Text style={[styles.colLabel, { width: 76 }]}>{t.workout.previousCol}</Text>
         <Text style={[styles.colLabel, { flex: 1 }]}>{weightUnit.toUpperCase()}</Text>
-        <Text style={[styles.colLabel, { flex: 1 }]}>REPS</Text>
-        <Text style={[styles.colLabel, { width: 36, textAlign: 'center' }]}>OK</Text>
+        <Text style={[styles.colLabel, { flex: 1 }]}>{t.workout.repsCol}</Text>
+        <Text style={[styles.colLabel, { width: 36, textAlign: 'center' }]}>
+          {t.workout.okCol}
+        </Text>
       </View>
 
       {logs.map((set, setIndex) => {
@@ -230,6 +259,8 @@ export function WorkoutExerciseCard({
                 },
               ]}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={t.workout.setTypeA11y(set.set_number, setTypeNames[setType])}
               onPress={() => onCycleSetType(exercise.exercise_id, setIndex)}
             >
               <Text style={[styles.setNumberText, { color: typeStyle.color }]}>
@@ -241,6 +272,12 @@ export function WorkoutExerciseCard({
               <TouchableOpacity
                 style={styles.prevBadgeBtn}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={t.workout.applyPrevA11y(
+                  prevDisplayWeight,
+                  weightUnit,
+                  prevSetLog.reps_completed
+                )}
                 onPress={() => onApplyPreviousSet(exercise.exercise_id, setIndex, prevSetLog)}
               >
                 <Text style={styles.prevBadgeText} numberOfLines={1}>
@@ -258,6 +295,7 @@ export function WorkoutExerciseCard({
               keyboardType="decimal-pad"
               returnKeyType="done"
               selectTextOnFocus
+              accessibilityLabel={t.workout.weightInputA11y(set.set_number, weightUnit)}
               value={String(set.weight_kg)}
               onChangeText={(val) =>
                 onUpdateSetLog(exercise.exercise_id, setIndex, 'weight_kg', val)
@@ -270,6 +308,7 @@ export function WorkoutExerciseCard({
               keyboardType="numeric"
               returnKeyType="done"
               selectTextOnFocus
+              accessibilityLabel={t.workout.repsInputA11y(set.set_number)}
               value={String(set.reps_completed)}
               onChangeText={(val) =>
                 onUpdateSetLog(exercise.exercise_id, setIndex, 'reps_completed', val)
@@ -278,6 +317,9 @@ export function WorkoutExerciseCard({
 
             <TouchableOpacity
               style={[styles.checkBtn, set.completed && styles.checkBtnActive]}
+              accessibilityRole="checkbox"
+              accessibilityLabel={t.workout.completeSetA11y(set.set_number, set.completed)}
+              accessibilityState={{ checked: set.completed }}
               onPress={() =>
                 onToggleSetCompleted(
                   exercise.exercise_id,

@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { settingsService } from './settingsService';
+import { getTranslations } from '../i18n/translations';
 
 const REST_CHANNEL_ID = 'rest-timer';
 const ANDROID_IMPORTANCE_HIGH = 4;
@@ -53,13 +54,14 @@ export const restNotificationService = {
     if (!granted) return;
 
     const prefs = settingsService.getSettings();
+    const t = getTranslations(prefs.language);
     const secondsUntilEnd = Math.max(1, Math.ceil(remainingMs / 1000));
 
     try {
       scheduledNotificationId = await Notifications.scheduleNotificationAsync({
         content: {
-          title: 'Descanso concluído! 💪',
-          body: 'Hora de voltar para a próxima série.',
+          title: t.notifications.restDoneTitle,
+          body: t.notifications.restDoneBody,
           sound: prefs.soundAlertEnabled,
         },
         trigger: {
