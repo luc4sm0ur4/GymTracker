@@ -27,7 +27,13 @@ export function BefitBottomSheetModal({
 }: BefitBottomSheetModalProps) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={onClose}>
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={onClose}
+      >
         <TouchableOpacity activeOpacity={1} style={styles.befitSheet}>
           <View style={styles.sheetDragHandle} />
           <Text style={styles.befitSheetTitle}>{title}</Text>
@@ -39,6 +45,11 @@ export function BefitBottomSheetModal({
                 <TouchableOpacity
                   key={item.id}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    item.subtitle ? `${item.title}, ${item.subtitle}` : item.title
+                  }
+                  accessibilityState={{ selected: isSelected }}
                   style={[styles.befitPill, isSelected && styles.befitPillSelected]}
                   onPress={() => {
                     onSelect(item.id);

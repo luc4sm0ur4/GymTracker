@@ -24,14 +24,14 @@ import {
   DEFAULT_SETTINGS,
   WeightUnit,
 } from '../../src/services/settingsService';
-
-const WEEK_DAYS_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+import { getTranslations, AppLanguage } from '../../src/i18n/translations';
 
 export default function DashboardHomeScreen() {
   const router = useRouter();
 
   const [athleteName, setAthleteName] = useState(DEFAULT_SETTINGS.athleteName);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>(DEFAULT_SETTINGS.weightUnit);
+  const [language, setLanguage] = useState<AppLanguage>(DEFAULT_SETTINGS.language);
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStats>({
     completedThisWeek: 0,
     targetWeekly: DEFAULT_SETTINGS.weeklyGoal,
@@ -48,6 +48,8 @@ export default function DashboardHomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const t = getTranslations(language);
+
   const loadDashboardData = useCallback(() => {
     try {
       const prefs = settingsService.getSettings();
@@ -59,6 +61,7 @@ export default function DashboardHomeScreen() {
 
       setAthleteName(prefs.athleteName);
       setWeightUnit(prefs.weightUnit);
+      setLanguage(prefs.language);
       setWeeklyStats(stats);
       setBodyWeightSummary(bwSummary);
       setLatestSession(last);
@@ -88,35 +91,31 @@ export default function DashboardHomeScreen() {
   }, [activeDraft]);
 
   const handleDiscardDraft = () => {
-    Alert.alert(
-      'Descartar Treino em Andamento',
-      'Deseja descartar as séries não finalizadas deste treino?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Descartar',
-          style: 'destructive',
-          onPress: () => {
-            localDbService.clearActiveWorkoutDraft();
-            setActiveDraft(null);
-          },
+    Alert.alert(t.home.discardDraftTitle, t.home.discardDraftMsg, [
+      { text: t.home.cancel, style: 'cancel' },
+      {
+        text: t.home.discard,
+        style: 'destructive',
+        onPress: () => {
+          localDbService.clearActiveWorkoutDraft();
+          setActiveDraft(null);
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const formatElapsedSince = (startedAtMs: number) => {
     const referenceNow = nowMs > 0 ? nowMs : startedAtMs;
     const mins = Math.max(1, Math.floor((referenceNow - startedAtMs) / 60000));
-    if (mins < 60) return `Iniciado há ${mins} min`;
+    if (mins < 60) return t.home.startedMinsAgo(mins);
     const hrs = Math.floor(mins / 60);
     const remMins = mins % 60;
-    return `Iniciado há ${hrs}h ${remMins}m`;
+    return t.home.startedHoursMinsAgo(hrs, remMins);
   };
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
-    return date.toLocaleDateString('pt-BR', {
+    return date.toLocaleDateString(language === 'en' ? 'en-US' : 'pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -138,8 +137,8 @@ export default function DashboardHomeScreen() {
   const safeWeeklyTarget = Math.max(1, weeklyStats.targetWeekly);
   const greetingLabel =
     athleteName && athleteName !== DEFAULT_SETTINGS.athleteName
-      ? `OLÁ, ${athleteName.toUpperCase()}`
-      : 'BEM-VINDO AO';
+      ? `${t.home.helloPrefix}, ${athleteName.toUpperCase()}`
+      : t.home.welcome;
 
   const currentBwDisplay = bodyWeightSummary.current
     ? settingsService.toDisplayWeight(bodyWeightSummary.current.weight_kg, weightUnit)
@@ -166,16 +165,28 @@ export default function DashboardHomeScreen() {
         </View>
 
         <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/history')}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t.home.historyA11y}
+            onPress={() => router.push('/history')}
+          >
             <Ionicons name="time-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/progression')}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t.home.progressionA11y}
+            onPress={() => router.push('/progression')}
+          >
             <Ionicons name="stats-chart" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.iconBtnActive}
+            accessibilityRole="button"
+            accessibilityLabel={t.home.settingsA11y}
             onPress={() => router.push('/settings')}
           >
             <Ionicons name="settings-outline" size={20} color="#00ff00" />
@@ -207,7 +218,7 @@ export default function DashboardHomeScreen() {
               <View style={styles.draftBannerTop}>
                 <View style={styles.draftBadge}>
                   <Ionicons name="pulse" size={14} color="#000000" />
-                  <Text style={styles.draftBadgeText}>TREINO EM ANDAMENTO</Text>
+                  <Text style={styles.draftBadgeText}>{t.home.workoutInProgress}</Text>
                 </View>
                 <Text style={styles.draftElapsedText}>
                   {formatElapsedSince(activeDraft.startedAtMs)}
@@ -221,13 +232,20 @@ export default function DashboardHomeScreen() {
               <View style={styles.draftActionsRow}>
                 <TouchableOpacity
                   style={styles.resumeDraftBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.home.resumeWorkout}: ${activeDraft.routineName}`}
                   onPress={() => router.push(`/workout/${activeDraft.routineId}`)}
                 >
                   <Ionicons name="play" size={16} color="#000000" />
-                  <Text style={styles.resumeDraftBtnText}>Retomar Treino</Text>
+                  <Text style={styles.resumeDraftBtnText}>{t.home.resumeWorkout}</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.discardDraftBtn} onPress={handleDiscardDraft}>
+                <TouchableOpacity
+                  style={styles.discardDraftBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.home.discardDraftA11y}
+                  onPress={handleDiscardDraft}
+                >
                   <Ionicons name="trash-outline" size={16} color="#EF4444" />
                 </TouchableOpacity>
               </View>
@@ -235,14 +253,19 @@ export default function DashboardHomeScreen() {
           )}
 
           {/* Card: Frequência Semanal e Metas */}
-          <View style={styles.widgetCard}>
+          <View
+            style={styles.widgetCard}
+            accessible
+            accessibilityLabel={`${t.home.weeklyGoal}: ${weeklyStats.completedThisWeek} / ${weeklyStats.targetWeekly} ${t.home.workoutsUnit}`}
+          >
             <View style={styles.widgetHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="calendar-outline" size={18} color="#00ff00" />
-                <Text style={styles.widgetTitle}>META SEMANAL</Text>
+                <Text style={styles.widgetTitle}>{t.home.weeklyGoal}</Text>
               </View>
               <Text style={styles.widgetHighlight}>
-                {weeklyStats.completedThisWeek} / {weeklyStats.targetWeekly} treinos
+                {weeklyStats.completedThisWeek} / {weeklyStats.targetWeekly}{' '}
+                {t.home.workoutsUnit}
               </Text>
             </View>
 
@@ -261,7 +284,7 @@ export default function DashboardHomeScreen() {
             </View>
 
             <View style={styles.weekDaysRow}>
-              {WEEK_DAYS_LABELS.map((dayLabel, index) => {
+              {t.home.weekDays.map((dayLabel, index) => {
                 const isActive = weeklyStats.activeDays[index];
                 return (
                   <View key={index} style={styles.dayCol}>
@@ -281,6 +304,8 @@ export default function DashboardHomeScreen() {
           <TouchableOpacity
             style={styles.bodyWeightCard}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={t.home.bodyWeightCardA11y}
             onPress={() => router.push('/body-weight')}
           >
             <View style={styles.bodyWeightLeft}>
@@ -288,7 +313,7 @@ export default function DashboardHomeScreen() {
                 <Ionicons name="scale-outline" size={20} color="#38BDF8" />
               </View>
               <View>
-                <Text style={styles.widgetTitle}>PESO CORPORAL</Text>
+                <Text style={styles.widgetTitle}>{t.home.bodyWeight}</Text>
                 {currentBwDisplay !== null && bodyWeightSummary.current ? (
                   <View style={styles.bodyWeightValueRow}>
                     <Text style={styles.bodyWeightValue}>
@@ -318,7 +343,7 @@ export default function DashboardHomeScreen() {
                     )}
                   </View>
                 ) : (
-                  <Text style={styles.bodyWeightEmpty}>Registrar primeira pesagem</Text>
+                  <Text style={styles.bodyWeightEmpty}>{t.home.logFirstWeight}</Text>
                 )}
               </View>
             </View>
@@ -335,10 +360,14 @@ export default function DashboardHomeScreen() {
 
           {/* Card: Último Treino */}
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Última Sessão</Text>
+            <Text style={styles.sectionTitle}>{t.home.lastSession}</Text>
             {latestSession && (
-              <TouchableOpacity onPress={() => router.push('/history')}>
-                <Text style={styles.seeAllText}>Ver Histórico</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={t.home.seeHistory}
+                onPress={() => router.push('/history')}
+              >
+                <Text style={styles.seeAllText}>{t.home.seeHistory}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -347,28 +376,32 @@ export default function DashboardHomeScreen() {
             <TouchableOpacity
               style={styles.latestCard}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={`${t.home.lastSession}: ${latestSession.routine_name || t.home.workoutCompleted}`}
               onPress={() => router.push(`/workout-history/${latestSession.id}`)}
             >
               <View style={styles.latestHeader}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.latestRoutineName}>
-                    {latestSession.routine_name || 'Treino Concluído'}
+                    {latestSession.routine_name || t.home.workoutCompleted}
                   </Text>
                   <Text style={styles.latestDate}>
-                    {formatDate(latestSession.start_time)} • Toque para detalhar
+                    {formatDate(latestSession.start_time)} • {t.home.tapForDetails}
                   </Text>
                 </View>
 
                 {latestSession.routine_id && (
                   <TouchableOpacity
                     style={styles.repeatBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.home.repeat} ${latestSession.routine_name || ''}`}
                     onPress={(e) => {
                       e.stopPropagation();
                       router.push(`/workout/${latestSession.routine_id}`);
                     }}
                   >
                     <Ionicons name="play" size={14} color="#000000" />
-                    <Text style={styles.repeatBtnText}>Repetir</Text>
+                    <Text style={styles.repeatBtnText}>{t.home.repeat}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -377,7 +410,7 @@ export default function DashboardHomeScreen() {
 
               <View style={styles.metricsRow}>
                 <View style={styles.metricItem}>
-                  <Text style={styles.metricLabel}>DURAÇÃO</Text>
+                  <Text style={styles.metricLabel}>{t.home.duration}</Text>
                   <Text style={styles.metricValue}>
                     {calculateDurationMinutes(
                       latestSession.start_time,
@@ -388,52 +421,60 @@ export default function DashboardHomeScreen() {
                 </View>
 
                 <View style={styles.metricItem}>
-                  <Text style={styles.metricLabel}>VOLUME TOTAL</Text>
+                  <Text style={styles.metricLabel}>{t.home.totalVolume}</Text>
                   <Text style={styles.metricValue}>
                     {calculateSessionVolume(latestSession)} {weightUnit}
                   </Text>
                 </View>
 
                 <View style={styles.metricItem}>
-                  <Text style={styles.metricLabel}>SÉRIES</Text>
+                  <Text style={styles.metricLabel}>{t.home.sets}</Text>
                   <Text style={styles.metricValue}>{latestSession.logs.length}</Text>
                 </View>
               </View>
             </TouchableOpacity>
           ) : (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>Nenhum treino concluído ainda.</Text>
+              <Text style={styles.emptyText}>{t.home.noCompletedWorkouts}</Text>
             </View>
           )}
 
           {/* Atalho Rápido de Treinos */}
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Início Rápido</Text>
-            <TouchableOpacity onPress={() => router.push('/create-routine')}>
-              <Text style={styles.seeAllText}>+ Novo Treino</Text>
+            <Text style={styles.sectionTitle}>{t.home.quickStart}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t.home.newWorkout}
+              onPress={() => router.push('/create-routine')}
+            >
+              <Text style={styles.seeAllText}>{t.home.newWorkout}</Text>
             </TouchableOpacity>
           </View>
 
           {routines.length === 0 ? (
             <TouchableOpacity
               style={styles.createRoutinePrompt}
+              accessibilityRole="button"
+              accessibilityLabel={t.home.createFirstRoutine}
               onPress={() => router.push('/create-routine')}
             >
               <Ionicons name="add-circle-outline" size={32} color="#00ff00" />
-              <Text style={styles.createPromptText}>Cadastrar Minha Primeira Rotina</Text>
+              <Text style={styles.createPromptText}>{t.home.createFirstRoutine}</Text>
             </TouchableOpacity>
           ) : (
             routines.map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={styles.routineStartCard}
+                accessibilityRole="button"
+                accessibilityLabel={t.home.startRoutineA11y(item.name)}
                 onPress={() => router.push(`/workout/${item.id}`)}
                 activeOpacity={0.8}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={styles.routineStartName}>{item.name}</Text>
                   <Text style={styles.routineStartCount}>
-                    {item.exercises.length} exercícios vinculados
+                    {t.home.linkedExercises(item.exercises.length)}
                   </Text>
                 </View>
 

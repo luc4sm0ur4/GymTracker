@@ -1,0 +1,517 @@
+export type AppLanguage = 'pt-BR' | 'en';
+
+export const normalizeLanguage = (lang?: string | null): AppLanguage => {
+  if (typeof lang === 'string' && lang.trim().toLowerCase().startsWith('en')) {
+    return 'en';
+  }
+  return 'pt-BR';
+};
+
+export interface TranslationDictionary {
+  tabs: {
+    home: string;
+    exercises: string;
+    routines: string;
+    progress: string;
+  };
+  home: {
+    welcome: string;
+    helloPrefix: string;
+    historyA11y: string;
+    progressionA11y: string;
+    settingsA11y: string;
+    workoutInProgress: string;
+    startedMinsAgo: (mins: number) => string;
+    startedHoursMinsAgo: (hrs: number, mins: number) => string;
+    resumeWorkout: string;
+    discardDraftA11y: string;
+    discardDraftTitle: string;
+    discardDraftMsg: string;
+    cancel: string;
+    discard: string;
+    weeklyGoal: string;
+    workoutsUnit: string;
+    weekDays: string[];
+    bodyWeight: string;
+    logFirstWeight: string;
+    bodyWeightCardA11y: string;
+    lastSession: string;
+    seeHistory: string;
+    workoutCompleted: string;
+    tapForDetails: string;
+    repeat: string;
+    duration: string;
+    totalVolume: string;
+    sets: string;
+    noCompletedWorkouts: string;
+    quickStart: string;
+    newWorkout: string;
+    createFirstRoutine: string;
+    linkedExercises: (count: number) => string;
+    startRoutineA11y: (name: string) => string;
+  };
+  settings: {
+    backHome: string;
+    title: string;
+    searchPlaceholder: string;
+    clearSearchA11y: string;
+    noResults: (query: string) => string;
+    goalSummary: (goal: number) => string;
+    workout: string;
+    restStatus: (formattedTime: string, isAuto: boolean) => string;
+    timerAlerts: string;
+    soundAndVibration: string;
+    soundOnly: string;
+    vibrationOnly: string;
+    silent: string;
+    weightUnit: string;
+    oneRmFormula: string;
+    language: string;
+    languageDisplayName: string;
+    appearanceAndHome: string;
+    darkGreen: string;
+    dataAndBackup: string;
+    aboutAndUpdates: string;
+    alertsSilencedTitle: string;
+    alertsSilencedMsg: string;
+    unitModalTitle: string;
+    formulaModalTitle: string;
+    languageModalTitle: string;
+    unitKgSub: string;
+    unitLbSub: string;
+  };
+  modals: {
+    athleteProfile: string;
+    displayName: string;
+    namePlaceholder: string;
+    weeklyWorkoutGoal: (goal: number) => string;
+    saveProfile: string;
+    workoutPreferences: string;
+    defaultRestBetweenSets: string;
+    autoStartRest: string;
+    autoStartRestSub: string;
+    done: string;
+    timerAlertsTitle: string;
+    beepSound: string;
+    beepSoundSub: string;
+    hapticVibration: string;
+    hapticVibrationSub: string;
+    testAlertNow: string;
+    appearanceTitle: string;
+    visualTheme: string;
+    accentColor: string;
+    accentColorVal: string;
+    exerciseAnimations: string;
+    exerciseAnimationsVal: string;
+    close: string;
+    aboutTitle: string;
+    version: string;
+    architecture: string;
+    architectureVal: string;
+    embeddedCatalog: string;
+    exercisesCount: (count: number) => string;
+    savedRoutines: string;
+    routinesCount: (count: number) => string;
+    closeModalA11y: string;
+  };
+  workout: {
+    restLabel: string;
+    closeRest: string;
+    addRestA11y: string;
+    closeRestA11y: string;
+    exitWorkoutA11y: string;
+    plateCalcA11y: string;
+    finishWorkout: string;
+    finishWorkoutA11y: string;
+    tapSetHint: string;
+    normal: string;
+    warmup: string;
+    dropset: string;
+    failure: string;
+    newPr: string;
+    plates: string;
+    setCol: string;
+    previousCol: string;
+    repsCol: string;
+    okCol: string;
+    inspectExerciseA11y: (name: string) => string;
+    moveUpA11y: (name: string) => string;
+    moveDownA11y: (name: string) => string;
+    editTargetsA11y: (name: string) => string;
+    removeExerciseA11y: (name: string) => string;
+    setTypeA11y: (setNum: number, typeLabel: string) => string;
+    applyPrevA11y: (weight: number, unit: string, reps: number) => string;
+    weightInputA11y: (setNum: number, unit: string) => string;
+    repsInputA11y: (setNum: number) => string;
+    completeSetA11y: (setNum: number, completed: boolean) => string;
+    emptySessionTitle: string;
+    emptySessionMsg: string;
+    workoutDoneTitle: string;
+    workoutDoneMsg: string;
+    saveErrorTitle: string;
+    saveErrorMsg: string;
+    inProgressTitle: string;
+    inProgressMsg: (activeName: string, newName: string) => string;
+    resumePrevious: string;
+    startThisWorkout: string;
+    exitTitle: string;
+    exitMsg: string;
+    continueTraining: string;
+    saveAndExit: string;
+    discardWorkout: string;
+    removeExerciseTitle: string;
+    removeExerciseMsg: (name: string) => string;
+    remove: string;
+    cancel: string;
+    updateTargetsError: string;
+  };
+  notifications: {
+    restDoneTitle: string;
+    restDoneBody: string;
+  };
+}
+
+export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
+  'pt-BR': {
+    tabs: {
+      home: 'Início',
+      exercises: 'Exercícios',
+      routines: 'Treinos',
+      progress: 'Progresso',
+    },
+    home: {
+      welcome: 'BEM-VINDO AO',
+      helloPrefix: 'OLÁ',
+      historyA11y: 'Abrir histórico de treinos',
+      progressionA11y: 'Abrir estatísticas e progressão',
+      settingsA11y: 'Abrir configurações',
+      workoutInProgress: 'TREINO EM ANDAMENTO',
+      startedMinsAgo: (mins) => `Iniciado há ${mins} min`,
+      startedHoursMinsAgo: (hrs, mins) => `Iniciado há ${hrs}h ${mins}m`,
+      resumeWorkout: 'Retomar Treino',
+      discardDraftA11y: 'Descartar treino em andamento',
+      discardDraftTitle: 'Descartar Treino em Andamento',
+      discardDraftMsg: 'Deseja descartar as séries não finalizadas deste treino?',
+      cancel: 'Cancelar',
+      discard: 'Descartar',
+      weeklyGoal: 'META SEMANAL',
+      workoutsUnit: 'treinos',
+      weekDays: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
+      bodyWeight: 'PESO CORPORAL',
+      logFirstWeight: 'Registrar primeira pesagem',
+      bodyWeightCardA11y: 'Abrir acompanhamento de peso corporal',
+      lastSession: 'Última Sessão',
+      seeHistory: 'Ver Histórico',
+      workoutCompleted: 'Treino Concluído',
+      tapForDetails: 'Toque para detalhar',
+      repeat: 'Repetir',
+      duration: 'DURAÇÃO',
+      totalVolume: 'VOLUME TOTAL',
+      sets: 'SÉRIES',
+      noCompletedWorkouts: 'Nenhum treino concluído ainda.',
+      quickStart: 'Início Rápido',
+      newWorkout: '+ Novo Treino',
+      createFirstRoutine: 'Cadastrar Minha Primeira Rotina',
+      linkedExercises: (count) => `${count} exercícios vinculados`,
+      startRoutineA11y: (name) => `Iniciar treino ${name}`,
+    },
+    settings: {
+      backHome: 'Início',
+      title: 'Configurações',
+      searchPlaceholder: 'Buscar...',
+      clearSearchA11y: 'Limpar busca',
+      noResults: (query) => `Nenhuma configuração encontrada para "${query}"`,
+      goalSummary: (goal) => `Meta: ${goal}× por semana • Offline-first`,
+      workout: 'Treino',
+      restStatus: (formattedTime, isAuto) =>
+        `${formattedTime} de descanso • ${isAuto ? 'Auto' : 'Manual'}`,
+      timerAlerts: 'Alertas do temporizador',
+      soundAndVibration: 'Som e Vibração',
+      soundOnly: 'Som',
+      vibrationOnly: 'Vibração',
+      silent: 'Silencioso',
+      weightUnit: 'Unidade de carga',
+      oneRmFormula: 'Fórmula de 1RM',
+      language: 'Idioma',
+      languageDisplayName: 'Português',
+      appearanceAndHome: 'Aparência e Início',
+      darkGreen: 'Escuro • Verde',
+      dataAndBackup: 'Dados e backup',
+      aboutAndUpdates: 'Sobre e atualizações',
+      alertsSilencedTitle: 'Alertas Silenciados',
+      alertsSilencedMsg:
+        'Ative o bip sonoro ou a vibração acima para testar o aviso do temporizador.',
+      unitModalTitle: 'Unidade de Carga',
+      formulaModalTitle: 'Fórmula de 1RM',
+      languageModalTitle: 'Idioma do Aplicativo',
+      unitKgSub: 'Quilogramas',
+      unitLbSub: 'Libras',
+    },
+    modals: {
+      athleteProfile: 'Perfil do Atleta',
+      displayName: 'NOME DE EXIBIÇÃO',
+      namePlaceholder: 'Seu nome ou apelido',
+      weeklyWorkoutGoal: (goal) => `META SEMANAL DE TREINOS (${goal}× / SEMANA)`,
+      saveProfile: 'Salvar Perfil',
+      workoutPreferences: 'Preferências de Treino',
+      defaultRestBetweenSets: 'DESCANSO PADRÃO ENTRE SÉRIES',
+      autoStartRest: 'Iniciar Descanso Automaticamente',
+      autoStartRestSub: 'Dispara o temporizador assim que você conclui uma série',
+      done: 'Concluir',
+      timerAlertsTitle: 'Alertas do Temporizador',
+      beepSound: 'Bip Sonoro',
+      beepSoundSub: 'Aviso sonoro nos últimos 5 segundos e ao finalizar o descanso',
+      hapticVibration: 'Vibração Háptica',
+      hapticVibrationSub: 'Pulso de vibração no aparelho ao zerar o cronômetro',
+      testAlertNow: 'Testar Alerta Agora',
+      appearanceTitle: 'Aparência e Início',
+      visualTheme: 'Tema Visual',
+      accentColor: 'Cor de Destaque',
+      accentColorVal: 'Verde Neon (#00FF00)',
+      exerciseAnimations: 'Animações de Exercício',
+      exerciseAnimationsVal: 'WebP Offline Embutido',
+      close: 'Fechar',
+      aboutTitle: 'Sobre o GymTracker PRO',
+      version: 'Versão',
+      architecture: 'Arquitetura',
+      architectureVal: '100% Offline (SQLite Local)',
+      embeddedCatalog: 'Catálogo Embutido',
+      exercisesCount: (count) => `${count} exercícios`,
+      savedRoutines: 'Rotinas Salvas',
+      routinesCount: (count) => `${count} ${count === 1 ? 'rotina' : 'rotinas'}`,
+      closeModalA11y: 'Fechar janela',
+    },
+    workout: {
+      restLabel: 'DESCANSO',
+      closeRest: 'Fechar',
+      addRestA11y: 'Adicionar 15 segundos ao descanso',
+      closeRestA11y: 'Encerrar temporizador de descanso',
+      exitWorkoutA11y: 'Sair da sessão de treino',
+      plateCalcA11y: 'Abrir calculadora de anilhas',
+      finishWorkout: 'Concluir',
+      finishWorkoutA11y: 'Concluir e salvar sessão de treino',
+      tapSetHint: 'Toque no nº da série:',
+      normal: 'Normal',
+      warmup: 'Aquec.',
+      dropset: 'Drop',
+      failure: 'Falha',
+      newPr: 'NOVO PR',
+      plates: 'Anilhas',
+      setCol: 'SÉRIE',
+      previousCol: 'ANTERIOR',
+      repsCol: 'REPS',
+      okCol: 'OK',
+      inspectExerciseA11y: (name) => `Ver detalhes e execução de ${name}`,
+      moveUpA11y: (name) => `Mover ${name} para cima`,
+      moveDownA11y: (name) => `Mover ${name} para baixo`,
+      editTargetsA11y: (name) => `Editar metas de ${name}`,
+      removeExerciseA11y: (name) => `Remover ${name} do treino`,
+      setTypeA11y: (setNum, typeLabel) =>
+        `Série ${setNum}, tipo ${typeLabel}. Toque para alternar tipo`,
+      applyPrevA11y: (weight, unit, reps) =>
+        `Aplicar série anterior: ${weight} ${unit} por ${reps} repetições`,
+      weightInputA11y: (setNum, unit) => `Carga da série ${setNum} em ${unit}`,
+      repsInputA11y: (setNum) => `Repetições da série ${setNum}`,
+      completeSetA11y: (setNum, completed) =>
+        completed ? `Série ${setNum} concluída` : `Marcar série ${setNum} como concluída`,
+      emptySessionTitle: 'Sessão Vazia',
+      emptySessionMsg: 'Marque pelo menos uma série como concluída antes de finalizar.',
+      workoutDoneTitle: 'Treino Concluído! 🎉',
+      workoutDoneMsg: 'Sua sessão foi registrada no histórico.',
+      saveErrorTitle: 'Erro',
+      saveErrorMsg: 'Não foi possível registrar o treino.',
+      inProgressTitle: 'Treino em Andamento',
+      inProgressMsg: (activeName, newName) =>
+        `Você possui um treino não finalizado de "${activeName}". Deseja retomá-lo ou descartá-lo para iniciar "${newName}"?`,
+      resumePrevious: 'Retomar Anterior',
+      startThisWorkout: 'Iniciar Este Treino',
+      exitTitle: 'Sair do Treino',
+      exitMsg: 'Deseja manter o progresso salvo para retomar depois ou descartar este treino?',
+      continueTraining: 'Continuar Treinando',
+      saveAndExit: 'Salvar e Sair',
+      discardWorkout: 'Descartar Treino',
+      removeExerciseTitle: 'Remover Exercício',
+      removeExerciseMsg: (name) => `Deseja remover "${name}" deste treino?`,
+      remove: 'Remover',
+      cancel: 'Cancelar',
+      updateTargetsError: 'Não foi possível salvar as alterações.',
+    },
+    notifications: {
+      restDoneTitle: 'Descanso concluído! 💪',
+      restDoneBody: 'Hora de voltar para a próxima série.',
+    },
+  },
+  en: {
+    tabs: {
+      home: 'Home',
+      exercises: 'Exercises',
+      routines: 'Workouts',
+      progress: 'Progress',
+    },
+    home: {
+      welcome: 'WELCOME TO',
+      helloPrefix: 'HELLO',
+      historyA11y: 'Open workout history',
+      progressionA11y: 'Open statistics and progression',
+      settingsA11y: 'Open settings',
+      workoutInProgress: 'WORKOUT IN PROGRESS',
+      startedMinsAgo: (mins) => `Started ${mins}m ago`,
+      startedHoursMinsAgo: (hrs, mins) => `Started ${hrs}h ${mins}m ago`,
+      resumeWorkout: 'Resume Workout',
+      discardDraftA11y: 'Discard workout in progress',
+      discardDraftTitle: 'Discard Workout in Progress',
+      discardDraftMsg: 'Do you want to discard the unfinished sets of this workout?',
+      cancel: 'Cancel',
+      discard: 'Discard',
+      weeklyGoal: 'WEEKLY GOAL',
+      workoutsUnit: 'workouts',
+      weekDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      bodyWeight: 'BODY WEIGHT',
+      logFirstWeight: 'Log first weigh-in',
+      bodyWeightCardA11y: 'Open body weight tracking',
+      lastSession: 'Last Session',
+      seeHistory: 'See History',
+      workoutCompleted: 'Completed Workout',
+      tapForDetails: 'Tap for details',
+      repeat: 'Repeat',
+      duration: 'DURATION',
+      totalVolume: 'TOTAL VOLUME',
+      sets: 'SETS',
+      noCompletedWorkouts: 'No workouts completed yet.',
+      quickStart: 'Quick Start',
+      newWorkout: '+ New Workout',
+      createFirstRoutine: 'Create My First Routine',
+      linkedExercises: (count) => `${count} exercises linked`,
+      startRoutineA11y: (name) => `Start workout ${name}`,
+    },
+    settings: {
+      backHome: 'Home',
+      title: 'Settings',
+      searchPlaceholder: 'Search...',
+      clearSearchA11y: 'Clear search',
+      noResults: (query) => `No settings found for "${query}"`,
+      goalSummary: (goal) => `Goal: ${goal}× per week • Offline-first`,
+      workout: 'Workout',
+      restStatus: (formattedTime, isAuto) =>
+        `${formattedTime} rest • ${isAuto ? 'Auto' : 'Manual'}`,
+      timerAlerts: 'Timer alerts',
+      soundAndVibration: 'Sound & Vibration',
+      soundOnly: 'Sound',
+      vibrationOnly: 'Vibration',
+      silent: 'Silent',
+      weightUnit: 'Weight unit',
+      oneRmFormula: '1RM formula',
+      language: 'Language',
+      languageDisplayName: 'English',
+      appearanceAndHome: 'Appearance & Home',
+      darkGreen: 'Dark • Green',
+      dataAndBackup: 'Data & backup',
+      aboutAndUpdates: 'About & updates',
+      alertsSilencedTitle: 'Alerts Muted',
+      alertsSilencedMsg: 'Enable beep sound or vibration above to test the timer alert.',
+      unitModalTitle: 'Weight Unit',
+      formulaModalTitle: '1RM Formula',
+      languageModalTitle: 'App Language',
+      unitKgSub: 'Kilograms',
+      unitLbSub: 'Pounds',
+    },
+    modals: {
+      athleteProfile: 'Athlete Profile',
+      displayName: 'DISPLAY NAME',
+      namePlaceholder: 'Your name or nickname',
+      weeklyWorkoutGoal: (goal) => `WEEKLY WORKOUT GOAL (${goal}× / WEEK)`,
+      saveProfile: 'Save Profile',
+      workoutPreferences: 'Workout Preferences',
+      defaultRestBetweenSets: 'DEFAULT REST BETWEEN SETS',
+      autoStartRest: 'Auto-Start Rest Timer',
+      autoStartRestSub: 'Automatically starts the timer as soon as you complete a set',
+      done: 'Done',
+      timerAlertsTitle: 'Timer Alerts',
+      beepSound: 'Beep Sound',
+      beepSoundSub: 'Audio alert during the last 5 seconds and when rest ends',
+      hapticVibration: 'Haptic Vibration',
+      hapticVibrationSub: 'Device vibration pulse when the timer reaches zero',
+      testAlertNow: 'Test Alert Now',
+      appearanceTitle: 'Appearance & Home',
+      visualTheme: 'Visual Theme',
+      accentColor: 'Accent Color',
+      accentColorVal: 'Neon Green (#00FF00)',
+      exerciseAnimations: 'Exercise Animations',
+      exerciseAnimationsVal: 'Embedded Offline WebP',
+      close: 'Close',
+      aboutTitle: 'About GymTracker PRO',
+      version: 'Version',
+      architecture: 'Architecture',
+      architectureVal: '100% Offline (Local SQLite)',
+      embeddedCatalog: 'Built-in Catalog',
+      exercisesCount: (count) => `${count} exercises`,
+      savedRoutines: 'Saved Routines',
+      routinesCount: (count) => `${count} ${count === 1 ? 'routine' : 'routines'}`,
+      closeModalA11y: 'Close modal',
+    },
+    workout: {
+      restLabel: 'REST',
+      closeRest: 'Close',
+      addRestA11y: 'Add 15 seconds to rest',
+      closeRestA11y: 'Dismiss rest timer',
+      exitWorkoutA11y: 'Exit workout session',
+      plateCalcA11y: 'Open plate calculator',
+      finishWorkout: 'Finish',
+      finishWorkoutA11y: 'Finish and save workout session',
+      tapSetHint: 'Tap set #:',
+      normal: 'Normal',
+      warmup: 'Warmup',
+      dropset: 'Drop',
+      failure: 'Failure',
+      newPr: 'NEW PR',
+      plates: 'Plates',
+      setCol: 'SET',
+      previousCol: 'PREV',
+      repsCol: 'REPS',
+      okCol: 'OK',
+      inspectExerciseA11y: (name) => `Inspect details and form for ${name}`,
+      moveUpA11y: (name) => `Move ${name} up`,
+      moveDownA11y: (name) => `Move ${name} down`,
+      editTargetsA11y: (name) => `Edit targets for ${name}`,
+      removeExerciseA11y: (name) => `Remove ${name} from workout`,
+      setTypeA11y: (setNum, typeLabel) =>
+        `Set ${setNum}, type ${typeLabel}. Tap to cycle type`,
+      applyPrevA11y: (weight, unit, reps) =>
+        `Apply previous set: ${weight} ${unit} for ${reps} reps`,
+      weightInputA11y: (setNum, unit) => `Weight for set ${setNum} in ${unit}`,
+      repsInputA11y: (setNum) => `Reps for set ${setNum}`,
+      completeSetA11y: (setNum, completed) =>
+        completed ? `Set ${setNum} completed` : `Mark set ${setNum} as completed`,
+      emptySessionTitle: 'Empty Session',
+      emptySessionMsg: 'Mark at least one set as completed before finishing.',
+      workoutDoneTitle: 'Workout Completed! 🎉',
+      workoutDoneMsg: 'Your session has been saved to history.',
+      saveErrorTitle: 'Error',
+      saveErrorMsg: 'Could not save the workout session.',
+      inProgressTitle: 'Workout in Progress',
+      inProgressMsg: (activeName, newName) =>
+        `You have an unfinished workout for "${activeName}". Would you like to resume it or discard it to start "${newName}"?`,
+      resumePrevious: 'Resume Previous',
+      startThisWorkout: 'Start This Workout',
+      exitTitle: 'Exit Workout',
+      exitMsg:
+        'Do you want to keep your progress saved to resume later or discard this workout?',
+      continueTraining: 'Continue Training',
+      saveAndExit: 'Save & Exit',
+      discardWorkout: 'Discard Workout',
+      removeExerciseTitle: 'Remove Exercise',
+      removeExerciseMsg: (name) => `Do you want to remove "${name}" from this workout?`,
+      remove: 'Remove',
+      cancel: 'Cancel',
+      updateTargetsError: 'Could not save changes.',
+    },
+    notifications: {
+      restDoneTitle: 'Rest complete! 💪',
+      restDoneBody: 'Time to get back for your next set.',
+    },
+  },
+};
+
+export const getTranslations = (lang?: string | null): TranslationDictionary => {
+  return TRANSLATIONS[normalizeLanguage(lang)];
+};

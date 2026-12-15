@@ -1,7 +1,9 @@
 import { db } from '../database/db';
+import { AppLanguage, normalizeLanguage } from '../i18n/translations';
 
 export type WeightUnit = 'kg' | 'lb';
 export type OneRmFormula = 'epley' | 'brzycki' | 'lander';
+export type { AppLanguage };
 
 export interface AppSettings {
   athleteName: string;
@@ -12,7 +14,7 @@ export interface AppSettings {
   vibrationAlertEnabled: boolean;
   weightUnit: WeightUnit;
   oneRmFormula: OneRmFormula;
-  language: string;
+  language: AppLanguage;
 }
 
 interface UserSettingsRow {
@@ -68,9 +70,29 @@ export const ONE_RM_FORMULAS: {
 
 const KG_TO_LB = 2.20462;
 
+type SettingsListener = (settings: AppSettings) => void;
+
 class SettingsService {
   private cachedSettings: AppSettings | null = null;
   private initialized = false;
+  private listeners = new Set<SettingsListener>();
+
+  subscribe(listener: SettingsListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notifyListeners(settings: AppSettings) {
+    for (const listener of this.listeners) {
+      try {
+        listener({ ...settings });
+      } catch {
+        // ignora erro em ouvinte isolado
+      }
+    }
+  }
 
   private ensureTable() {
     if (this.initialized) return;
@@ -149,7 +171,7 @@ class SettingsService {
           vibrationAlertEnabled: Boolean(row.vibration_alert_enabled),
           weightUnit: unit,
           oneRmFormula: formula,
-          language: String(row.language || DEFAULT_SETTINGS.language),
+          language: normalizeLanguage(row.language),
         };
         return { ...this.cachedSettings };
       }
@@ -166,7 +188,11 @@ class SettingsService {
 
   updateSettings(partial: Partial<AppSettings>): AppSettings {
     const current = this.getSettings();
-    const updated: AppSettings = { ...current, ...partial };
+    const updated: AppSettings = {
+      ...current,
+      ...partial,
+      language: normalizeLanguage(partial.language ?? current.language),
+    };
 
     try {
       this.ensureTable();
@@ -195,6 +221,7 @@ class SettingsService {
         ]
       );
       this.cachedSettings = updated;
+      this.notifyListeners(updated);
     } catch (error) {
       console.error('Erro ao salvar configurações:', error);
     }
