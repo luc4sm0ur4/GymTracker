@@ -85,4 +85,4 @@ Aplicativo mobile **local-first** para registro e acompanhamento de treinos de m
 
 ## 📄 Licença
 
-Este projeto está sob a licença **MIT**. Sinta-se à vontade para usar, testar e modificar.
+Este projeto está sob a licença **GNU General Public License v3.0**. Sinta-se à vontade para usar, testar e modificar.
