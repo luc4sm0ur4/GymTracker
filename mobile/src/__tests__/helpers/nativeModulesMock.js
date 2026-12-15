@@ -1,69 +1,108 @@
-const AppState = {
-  currentState: 'active',
-  addEventListener: () => ({ remove: () => {} }),
-};
+/* eslint-disable no-undef */
+class MockFile {
+  constructor(...parts) {
+    this.uri = parts
+      .map((p) => (typeof p === 'string' ? p : p && p.uri ? p.uri : ''))
+      .filter(Boolean)
+      .join('/');
+    this.exists = true;
+  }
+  write() {}
+  textSync() {
+    return '{}';
+  }
+  delete() {}
+}
 
-const Platform = {
-  OS: 'android',
-  select: (obj) => obj.android ?? obj.default,
-};
-
-const Alert = {
-  alert: () => {},
-};
-
-const BackHandler = {
-  addEventListener: () => ({ remove: () => {} }),
-};
-
-const StyleSheet = {
-  create: (styles) => styles,
-  absoluteFill: {},
-  flatten: (style) => style,
-};
-
-const noopAsync = async () => {};
+class MockDirectory {
+  constructor(...parts) {
+    this.uri = parts.join('/');
+    this.exists = true;
+  }
+  create() {}
+}
 
 module.exports = {
-  __esModule: true,
-  AppState,
-  Platform,
-  Alert,
-  BackHandler,
-  StyleSheet,
+  // react-native
+  Platform: {
+    OS: 'android',
+    select: (obj) => obj.android ?? obj.default,
+  },
+  Vibration: {
+    vibrate: jest.fn(),
+  },
+  AppState: {
+    currentState: 'active',
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+  Alert: {
+    alert: jest.fn(),
+  },
+  StyleSheet: {
+    create: (styles) => styles,
+    flatten: (s) => s,
+  },
   View: 'View',
   Text: 'Text',
-  ScrollView: 'ScrollView',
   TouchableOpacity: 'TouchableOpacity',
+  ScrollView: 'ScrollView',
   TextInput: 'TextInput',
   Modal: 'Modal',
-  ActivityIndicator: 'ActivityIndicator',
-  useRouter: () => ({
-    push: () => {},
-    replace: () => {},
-    back: () => {},
-  }),
-  useLocalSearchParams: () => ({}),
-  useFocusEffect: () => {},
-  Link: 'Link',
-  Stack: { Screen: 'Screen' },
-  Ionicons: 'Ionicons',
-  documentDirectory: 'file:///mock-docs/',
-  cacheDirectory: 'file:///mock-cache/',
-  EncodingType: { UTF8: 'utf8' },
-  writeAsStringAsync: noopAsync,
-  readAsStringAsync: async () => '',
-  getDocumentAsync: async () => ({ canceled: true, assets: [] }),
-  isAvailableAsync: async () => false,
-  shareAsync: noopAsync,
-  impactAsync: noopAsync,
-  notificationAsync: noopAsync,
-  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
-  NotificationFeedbackType: {
-    Success: 'success',
-    Warning: 'warning',
-    Error: 'error',
+
+  // expo-file-system
+  Paths: {
+    cache: '/tmp/cache',
+    document: '/tmp/document',
   },
-  setAudioModeAsync: noopAsync,
-  createAudioPlayer: () => ({ play: () => {}, release: () => {} }),
+  File: MockFile,
+  Directory: MockDirectory,
+  EncodingType: {
+    UTF8: 'utf8',
+    Base64: 'base64',
+  },
+  documentDirectory: '/tmp/document/',
+  cacheDirectory: '/tmp/cache/',
+  writeAsStringAsync: jest.fn(async () => {}),
+  readAsStringAsync: jest.fn(async () => '{}'),
+  deleteAsync: jest.fn(async () => {}),
+  getInfoAsync: jest.fn(async () => ({ exists: false })),
+
+  // expo-document-picker & expo-sharing
+  getDocumentAsync: jest.fn(async () => ({ canceled: true })),
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => {}),
+
+  // expo-haptics & expo-audio
+  impactAsync: jest.fn(async () => {}),
+  notificationAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  createAudioPlayer: jest.fn(() => ({
+    play: jest.fn(),
+    seekTo: jest.fn(async () => {}),
+    remove: jest.fn(),
+  })),
+  setAudioModeAsync: jest.fn(async () => {}),
+
+  // expo-keep-awake
+  useKeepAwake: jest.fn(),
+  activateKeepAwakeAsync: jest.fn(async () => {}),
+  deactivateKeepAwake: jest.fn(async () => {}),
+
+  // expo-notifications
+  setNotificationHandler: jest.fn(),
+  getPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  scheduleNotificationAsync: jest.fn(async () => 'mock-rest-notification-id'),
+  cancelScheduledNotificationAsync: jest.fn(async () => {}),
+  dismissAllNotificationsAsync: jest.fn(async () => {}),
+  SchedulableTriggerInputTypes: {
+    TIME_INTERVAL: 'timeInterval',
+    DATE: 'date',
+  },
+  AndroidImportance: {
+    HIGH: 4,
+    DEFAULT: 3,
+  },
 };

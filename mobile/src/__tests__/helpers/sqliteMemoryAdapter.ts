@@ -1,7 +1,7 @@
 import initSqlJs, { Database as SqlJsDatabase, SqlJsStatic } from 'sql.js';
 
 export type SQLiteBindParam = string | number | null | boolean | Uint8Array;
-export type SqlJsBindArray = Array<string | number | null | Uint8Array>;
+export type SqlJsBindArray = (string | number | null | Uint8Array)[];
 
 export interface SQLiteRunResult {
   lastInsertRowId: number;

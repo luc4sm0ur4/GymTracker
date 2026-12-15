@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import { settingsService } from '../services/settingsService';
 import { alertService } from '../services/alertService';
+import { restNotificationService } from '../services/restNotificationService';
 
 interface UseWorkoutTimersOptions {
   onAppBackground?: () => void;
@@ -103,23 +104,25 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
       startedAtMsRef.current = now;
     }
 
-    setElapsedSeconds(calculateElapsedSeconds(startedAtMsRef.current, now));
+    const previousRestEndAtMs = restEndAtMsRef.current;
 
-    const tick = computeRestTimerTick(
-      restEndAtMsRef.current,
-      now,
-      lastAlertedSecondRef.current
-    );
+    setElapsedSeconds(calculateElapsedSeconds(startedAtMsRef.current, now));
+    const tick = computeRestTimerTick(previousRestEndAtMs, now, lastAlertedSecondRef.current);
 
     restEndAtMsRef.current = tick.nextRestEndAtMs;
     lastAlertedSecondRef.current = tick.nextLastAlertedSecond;
     setRestTimeLeft(tick.restTimeLeft);
 
     if (tick.finished) {
-      alertService.playBeep();
-      alertService.vibrateDone();
+      void restNotificationService.cancelScheduledNotification();
+      const finishedRecently =
+        previousRestEndAtMs !== null && now - previousRestEndAtMs <= 1500;
+      if (finishedRecently) {
+        void alertService.playBeep();
+        alertService.vibrateDone();
+      }
     } else if (tick.shouldCountdownAlert) {
-      alertService.playBeep();
+      void alertService.playBeep();
       alertService.vibrateTick();
     }
   }, []);
@@ -145,9 +148,12 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
   const startRestTimer = useCallback((seconds: number) => {
     const fallbackRest = settingsService.getSettings().defaultRestSeconds || 60;
     const timeToSet = seconds > 0 ? seconds : fallbackRest;
-    restEndAtMsRef.current = Date.now() + timeToSet * 1000;
+    const targetEndAtMs = Date.now() + timeToSet * 1000;
+
+    restEndAtMsRef.current = targetEndAtMs;
     lastAlertedSecondRef.current = null;
     setRestTimeLeft(timeToSet);
+    void restNotificationService.scheduleRestEndNotification(targetEndAtMs);
   }, []);
 
   const addRestTime = useCallback((secondsToAdd: number) => {
@@ -160,12 +166,14 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
       lastAlertedSecondRef.current = null;
     }
     setRestTimeLeft(remainingSecs);
+    void restNotificationService.scheduleRestEndNotification(updatedEnd);
   }, []);
 
   const cancelRestTimer = useCallback(() => {
     restEndAtMsRef.current = null;
     lastAlertedSecondRef.current = null;
     setRestTimeLeft(null);
+    void restNotificationService.cancelScheduledNotification();
   }, []);
 
   const restoreTimersFromDraft = useCallback(
@@ -177,6 +185,7 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
       if (typeof restEndAtMs === 'number' && restEndAtMs > now) {
         restEndAtMsRef.current = restEndAtMs;
         setRestTimeLeft(Math.max(1, Math.ceil((restEndAtMs - now) / 1000)));
+        void restNotificationService.scheduleRestEndNotification(restEndAtMs);
       }
     },
     []
@@ -185,6 +194,7 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
   const clearRestReference = useCallback(() => {
     restEndAtMsRef.current = null;
     lastAlertedSecondRef.current = null;
+    void restNotificationService.cancelScheduledNotification();
   }, []);
 
   return {
