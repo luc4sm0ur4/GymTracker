@@ -6,9 +6,44 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 
 ---
 
-## [Não Lançado] — Branch `develop`
+## [Não Lançado] — Branch `develop` (Atualizado em 2026-12-15)
 
-- Preparação para build Android instalável (`.apk` via EAS Build), capturas de tela e fechamento da versão `v1.0.0`.
+### ✨ Adicionado (`feat`)
+- **Persistência e Recuperação de Treino em Andamento (`active_workout_draft`):**
+  - Nova tabela `active_workout_draft` no SQLite (migração `v3`) para salvamento automático em tempo real das séries registradas, unidade ativa e timestamps do cronômetro e do descanso (`mobile/app/workout/[id].tsx`).
+  - Banner de retomada rápida na tela inicial (`mobile/app/(tabs)/index.tsx`) e diálogo de confirmação ao sair de um treino em andamento (**Salvar e Sair**, **Descartar Treino** ou **Continuar Treinando**).
+  - Hook dedicado `useWorkoutTimers` (`mobile/src/hooks/useWorkoutTimers.ts`) baseado em timestamps absolutos (`startedAtMs` e `restEndAtMs`), garantindo precisão mesmo após suspensão ou fechamento do aplicativo.
+- **Proteção do Catálogo e Identificadores Estáveis (`migração v4`):**
+  - Adicionadas as colunas `catalog_key` e `user_modified` na tabela `exercises` e a tabela `app_meta` (`catalog_version`) em `mobile/src/database/db.ts`.
+  - Sincronização idempotente do catálogo padrão (~201 exercícios) sem sobrescrever exercícios personalizados ou editados pelo usuário.
+- **Backup Seguro v5 com Rollback Pré-Restauração (`localDbService.ts` & `data-backup.tsx`):**
+  - Validação estrutural rigorosa (`validateBackupPayload`, suportando até `MAX_SUPPORTED_BACKUP_VERSION = 5`) antes de iniciar qualquer restauração.
+  - Geração automática de snapshot de segurança (`safety-pre-restore-*.json`) no armazenamento local antes de substituir os dados existentes, com restauração transacional atômica (`withTransactionSync`).
+
+### 🐛 Corrigido (`fix`)
+- **Unificação do Banco SQLite (`gymtracker_v2.db`):**
+  - Consolidada a persistência de `user_settings` no banco principal `gymtracker_v2.db` com migração automática única das preferências do banco legado `gymtracker.db` (`migrateLegacySettingsIfNeeded`), eliminando conexões divididas entre dois arquivos SQLite.
+- **Inicialização Atômica e Ordenada do Banco (`mobile/app/_layout.tsx`):**
+  - Execução síncrona e garantida de `initDatabase()` antes da montagem das rotas principais, evitando condições de corrida na leitura inicial.
+- **Estabilidade do Pipeline de Testes no Linux CI (`sqliteMemoryAdapter.ts`):**
+  - Substituído o adaptador de testes de `better-sqlite3` (addon nativo C++ sujeito a `SIGSEGV` em containers Linux) por `sql.js` (SQLite compilado para WebAssembly puro).
+
+### 🔧 Manutenção e Qualidade (`chore`)
+- **Suíte de Testes Automatizados, Lint e CI (`.github/workflows/ci.yml`):**
+  - Implementados **42 testes unitários e de integração** em Jest (`mobile/src/__tests__/`) cobrindo migrações `v1`–`v4`, proteção de catálogo, CRUD de rotinas/sessões, cálculo de PR/1RM, calculadora de anilhas, backup/restauração v5 e rollback.
+  - Configurados **Prettier**, **ESLint**, verificação estática (`tsc --noEmit`) e pipeline automatizado no GitHub Actions.
+- **Modularização de Serviços, Utilitários e Componentes:**
+  - Extraídos os módulos `alertService.ts`, `workoutCalculations.ts`, `plateCalculator.ts`, `WorkoutExerciseCard.tsx`, `EditRoutineExerciseModal.tsx`, `BefitBottomSheetModal.tsx` e `SettingsDetailModals.tsx`.
+
+### 📄 Documentação e Licenciamento (`docs`)
+- **Unificação da Licença GPLv3 e Atribuições (`LICENSE` & `CREDITS.md`):**
+  - Removido o arquivo duplicado `mobile/LICENSE`, mantendo exclusivamente a **GNU General Public License v3.0** na raiz do repositório.
+  - Criado `CREDITS.md` documentando as atribuições das 201 animações de exercícios (ExerciseDB — plano gratuito), ícones Ionicons, fonte `SpaceMono` e efeitos sonoros locais.
+
+### 🔜 Próximos Passos para `v1.0.0`
+- Manter tela ativa durante o treino (`expo-keep-awake`) e notificações locais ao término do descanso.
+- Suporte completo a acessibilidade (`accessibilityLabel` / `accessibilityRole`) e internacionalização (`pt-BR` e `en`).
+- Configuração final de identidade no `app.json`, capturas de tela e build Android instalável (`.apk` via EAS Build).
 
 ---
 
@@ -109,19 +144,19 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 
 ---
 
-## 🗺️ Status das Entregas e Próximos Passos
+## 🗺️ Status das Entregas e Roadmap
 
 ### 1. Catálogo Completo de Exercícios (`feat/exercise-catalog`) — Concluído
 - [x] **Base Nativa Extensa (~201 exercícios):** Catálogo embutido cobrindo Peito, Costas, Ombros, Bíceps, Tríceps, Quadríceps, Posteriores, Glúteos, Panturrilhas, Abdômen/Core e Antebraço.
 - [x] **Seed Idempotente no SQLite:** População automática na inicialização sem duplicar registros nem sobrescrever exercícios personalizados criados pelo usuário.
 - [x] **Busca Instantânea e Filtros:** Barra de pesquisa por nome e filtros rápidos por grupo muscular nas telas de **Exercícios** e **Adicionar à Rotina**.
 
-#### 2. Animações de Execução Offline-First (`feat/exercise-gifs`) — Concluído
+### 2. Animações de Execução Offline-First (`feat/exercise-gifs`) — Concluído
 - [x] **Reprodução WebP Offline Embutida (`ExerciseMediaPreview`):** Animações empacotadas localmente sem depender de internet.
 - [x] **Modal de Visualização Rápida (`ExerciseDetailModal`):** Exibição da animação em loop e instruções tanto no catálogo quanto durante a sessão de treino ativa (`workout/[id].tsx`).
 
 ### 3. Aba de Configurações, Unidades e Fórmulas de 1RM (`feat/settings-backup`) — Concluído
-- [x] **Persistência de Preferências (`user_settings`):** Tabela dedicada no SQLite com migração automática para perfil, meta semanal, descanso, alertas, unidade de medida (`kg` / `lb`), fórmula de 1RM (`Epley`, `Brzycki`, `Lander`) e idioma.
+- [x] **Persistência de Preferências (`user_settings`):** Tabela dedicada no SQLite unificado com migração automática para perfil, meta semanal, descanso, alertas, unidade de medida (`kg` / `lb`), fórmula de 1RM (`Epley`, `Brzycki`, `Lander`) e idioma.
 - [x] **Treino & Timers:** Configuração de descanso padrão (`30s` a `180s`), disparo automático ao concluir série e teste ao vivo de bip sonoro e vibração.
 - [x] **Gestão de Dados & Backup (`settings/data-backup.tsx`):** Exportação/importação `.json` unificada (banco + preferências) e opção de redefinição completa com confirmação dupla.
 
@@ -133,6 +168,11 @@ O formato segue as diretrizes do [Keep a Changelog](https://keepachangelog.com/p
 - [x] **Classificação de Séries (`N`, `W`, `D`, `F`):** Alternância rápida no indicador da série entre **Normal**, **Aquecimento (Warm-up)**, **Drop-set** e **Até a Falha**, desconsiderando séries de aquecimento no cálculo de PR/1RM.
 - [x] **Histórico Detalhado de Treinos & Peso Corporal:** Visualização/edição de sessões passadas (`workout-history/[id].tsx`) e registro periódico de peso corporal com acompanhamento evolutivo (`body-weight.tsx`).
 
-### 6. Distribuição & Documentação Visual (`release/v1.0.0`) — Planejado
-- [ ] **Build Android Instalável (`.apk`):** Geração do pacote via EAS Build e publicação na aba *Releases* do GitHub para instalação direta sem Expo Go.
-- [ ] **Capturas de Tela:** Inclusão de screenshots das telas principais em `docs/screenshots/` e atualização visual do `README.md`.
+### 6. Blindagem de Dados, Testes Automatizados e CI (`chore/phase2-sqlite-tests-lint-ci`) — Concluído
+- [x] **Migrações Versionadas (`v1`–`v4`), Rascunho Ativo e Rollback:** Banco SQLite unificado (`gymtracker_v2.db`), proteção de catálogo via `catalog_key`/`user_modified`, recuperação de treino interrompido e snapshot de segurança antes de restaurar backups.
+- [x] **Qualidade e Integração Contínua:** 42 testes automatizados em Jest (`sql.js` WASM), Prettier, ESLint, `tsc --noEmit`, GitHub Actions, licença GPLv3 única e `CREDITS.md`.
+
+### 7. Distribuição, Acessibilidade & Polimento (`release/v1.0.0`) — Em Andamento
+- [ ] **Timers em Segundo Plano:** Manter tela ativa durante o treino (`expo-keep-awake`) e notificações locais ao término do descanso.
+- [ ] **Acessibilidade e Idiomas:** Suporte a leitores de tela (`accessibilityLabel`/`accessibilityRole`) e internacionalização (`pt-BR` e `en`).
+- [ ] **Build Android Instalável (`.apk`) e Capturas de Tela:** Geração do pacote via EAS Build na aba *Releases* do GitHub e inclusão de screenshots em `docs/screenshots/`.
