@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -8,7 +8,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import 'react-native-reanimated';
 import { initDatabase, DATABASE_FILE_NAME } from '../src/database/db';
-import { useColorScheme } from '@/components/useColorScheme';
+
 export { ErrorBoundary } from 'expo-router';
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
@@ -146,17 +146,12 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={DarkTheme}>
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000000' } }}
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B0E14' } }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-
-        {/* Telas Dinâmicas e Modais do GymTracker */}
         <Stack.Screen name="workout/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="create-exercise" options={{ presentation: 'modal' }} />
         <Stack.Screen name="create-routine" options={{ presentation: 'modal' }} />
