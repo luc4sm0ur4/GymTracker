@@ -1,0 +1,48 @@
+mkdir -p .github/workflows
+
+cat << 'EOF' > .github/workflows/ci.yml
+name: Mobile CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  quality-and-tests:
+    name: Typecheck, Lint, Format & Jest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting (Prettier)
+        run: npx prettier --check "app/**/*.{ts,tsx}" "src/**/*.{ts,tsx}"
+
+      - name: Typecheck (TypeScript)
+        run: npm run typecheck
+
+      - name: Lint (ESLint / Expo)
+        run: npm run lint
+
+      - name: Run unit & SQLite integration tests
+        run: npm test
+EOF
