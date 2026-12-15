@@ -10,11 +10,7 @@ import {
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  localDbService,
-  WorkoutSession,
-  SetType,
-} from '../src/services/localDbService';
+import { localDbService, WorkoutSession, SetType } from '../src/services/localDbService';
 import { settingsService, WeightUnit } from '../src/services/settingsService';
 
 const SET_TYPE_BADGE: Record<
@@ -77,10 +73,7 @@ export default function HistoryScreen() {
       (acc, l) => acc + l.weight_kg * l.reps_completed,
       0
     );
-    const totalVolumeDisplay = settingsService.toDisplayWeight(
-      totalVolumeKg,
-      weightUnit
-    );
+    const totalVolumeDisplay = settingsService.toDisplayWeight(totalVolumeKg, weightUnit);
     const durationMin = calculateDurationMinutes(item.start_time, item.end_time);
 
     return (
@@ -109,10 +102,7 @@ export default function HistoryScreen() {
 
         {item.logs && item.logs.length > 0 ? (
           item.logs.map((log, index) => {
-            const displayWeight = settingsService.toDisplayWeight(
-              log.weight_kg,
-              weightUnit
-            );
+            const displayWeight = settingsService.toDisplayWeight(log.weight_kg, weightUnit);
             const setType = log.set_type || 'normal';
             const badge = setType !== 'normal' ? SET_TYPE_BADGE[setType] : null;
 
@@ -142,9 +132,7 @@ export default function HistoryScreen() {
             );
           })
         ) : (
-          <Text style={styles.noLogsText}>
-            Nenhum registro de carga salvo nesta sessão.
-          </Text>
+          <Text style={styles.noLogsText}>Nenhum registro de carga salvo nesta sessão.</Text>
         )}
       </TouchableOpacity>
     );

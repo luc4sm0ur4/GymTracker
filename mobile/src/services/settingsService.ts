@@ -15,6 +15,19 @@ export interface AppSettings {
   language: string;
 }
 
+interface UserSettingsRow {
+  id: number;
+  athlete_name: string | null;
+  weekly_goal: number | null;
+  default_rest_seconds: number | null;
+  auto_start_rest_timer: number | null;
+  sound_alert_enabled: number | null;
+  vibration_alert_enabled: number | null;
+  weight_unit: string | null;
+  one_rm_formula: string | null;
+  language: string | null;
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   athleteName: 'Atleta',
   weeklyGoal: 4,
@@ -116,7 +129,9 @@ class SettingsService {
     this.ensureTable();
 
     try {
-      const row = db.getFirstSync<any>('SELECT * FROM user_settings WHERE id = 1;');
+      const row = db.getFirstSync<UserSettingsRow>(
+        'SELECT * FROM user_settings WHERE id = 1;'
+      );
       if (row) {
         const unit: WeightUnit = row.weight_unit === 'lb' ? 'lb' : 'kg';
         const formula: OneRmFormula =
@@ -214,11 +229,7 @@ class SettingsService {
     return `${this.toDisplayWeight(weightKg, activeUnit)} ${activeUnit}`;
   }
 
-  calculateEstimated1RM(
-    weight: number,
-    reps: number,
-    formula?: OneRmFormula
-  ): number {
+  calculateEstimated1RM(weight: number, reps: number, formula?: OneRmFormula): number {
     if (!Number.isFinite(weight) || weight <= 0) return 0;
     if (!Number.isFinite(reps) || reps <= 1) {
       return Math.round(weight * 10) / 10;

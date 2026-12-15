@@ -47,7 +47,6 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
   const minutes = Math.floor(restTimeLeft / 60);
   const seconds = restTimeLeft % 60;
   const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-
   return (
     <View
       style={{
@@ -66,9 +65,7 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
         paddingVertical: 10,
       }}
     >
-      <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: 'bold' }}>
-        DESCANSO
-      </Text>
+      <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: 'bold' }}>DESCANSO</Text>
       <Text style={{ color: '#00ff00', fontSize: 20, fontWeight: 'bold' }}>
         {formattedTime}
       </Text>
@@ -172,16 +169,11 @@ export default function WorkoutSessionScreen() {
           const converted: { [key: number]: DraftSetItem[] } = {};
           for (const [exId, sets] of Object.entries(prevLogs)) {
             converted[Number(exId)] = sets.map((s) => {
-              const numericVal = parseFloat(
-                String(s.weight_kg ?? '0').replace(',', '.')
-              );
+              const numericVal = parseFloat(String(s.weight_kg ?? '0').replace(',', '.'));
               if (!Number.isFinite(numericVal) || numericVal <= 0) {
                 return s;
               }
-              const inKg = settingsService.fromDisplayWeight(
-                numericVal,
-                previousUnit
-              );
+              const inKg = settingsService.fromDisplayWeight(numericVal, previousUnit);
               const inNewUnit = settingsService.toDisplayWeight(inKg, latestUnit);
               return { ...s, weight_kg: String(inNewUnit) };
             });
@@ -202,6 +194,11 @@ export default function WorkoutSessionScreen() {
       return;
     }
 
+    const effectiveStartedAtMs = startedAtMsRef.current ?? Date.now();
+    if (startedAtMsRef.current === null) {
+      startedAtMsRef.current = effectiveStartedAtMs;
+    }
+
     const payload: WorkoutDraftPayload = {
       unit: weightUnit,
       sessionLogs,
@@ -211,7 +208,7 @@ export default function WorkoutSessionScreen() {
     const snapshot = {
       routineId: routine.id,
       routineName: routine.name,
-      startedAtMs: startedAtMsRef.current,
+      startedAtMs: effectiveStartedAtMs,
       draftJson: JSON.stringify(payload),
     };
 
@@ -259,10 +256,7 @@ export default function WorkoutSessionScreen() {
             try {
               const parsed = JSON.parse(existingDraft.draftJson) as WorkoutDraftPayload;
               if (parsed && typeof parsed.sessionLogs === 'object') {
-                restoreTimersFromDraft(
-                  existingDraft.startedAtMs,
-                  parsed.restEndAtMs
-                );
+                restoreTimersFromDraft(existingDraft.startedAtMs, parsed.restEndAtMs);
 
                 const draftUnit: WeightUnit = parsed.unit === 'lb' ? 'lb' : 'kg';
                 const convertedRestored: { [key: number]: DraftSetItem[] } = {};
@@ -462,9 +456,7 @@ export default function WorkoutSessionScreen() {
     const prevLogs = lastPerformances[ex.exercise_id] || [];
     const pr = exercisePRs[ex.exercise_id] || 0;
     const fallbackWeightKg =
-      prevLogs[targetIdx]?.weight_kg ||
-      prevLogs[0]?.weight_kg ||
-      (pr > 0 ? pr : 40);
+      prevLogs[targetIdx]?.weight_kg || prevLogs[0]?.weight_kg || (pr > 0 ? pr : 40);
     const fallbackDisplay = settingsService.toDisplayWeight(fallbackWeightKg, weightUnit);
 
     setPlateCalcTarget({
@@ -497,9 +489,7 @@ export default function WorkoutSessionScreen() {
     setIndex: number,
     prevLog: ExerciseLog
   ) => {
-    const weightStr = String(
-      settingsService.toDisplayWeight(prevLog.weight_kg, weightUnit)
-    );
+    const weightStr = String(settingsService.toDisplayWeight(prevLog.weight_kg, weightUnit));
     const repsStr = String(prevLog.reps_completed);
 
     setSessionLogs((prev) => {
@@ -532,8 +522,7 @@ export default function WorkoutSessionScreen() {
       if (!current[setIndex]) return prev;
 
       const currentType: SetType = current[setIndex].set_type || 'normal';
-      const nextIdx =
-        (SET_TYPE_CYCLE.indexOf(currentType) + 1) % SET_TYPE_CYCLE.length;
+      const nextIdx = (SET_TYPE_CYCLE.indexOf(currentType) + 1) % SET_TYPE_CYCLE.length;
       current[setIndex] = { ...current[setIndex], set_type: SET_TYPE_CYCLE[nextIdx] };
 
       return { ...prev, [exerciseId]: current };
@@ -567,12 +556,7 @@ export default function WorkoutSessionScreen() {
     restSeconds: number
   ) => {
     try {
-      localDbService.updateRoutineExerciseTarget(
-        routineExerciseId,
-        sets,
-        reps,
-        restSeconds
-      );
+      localDbService.updateRoutineExerciseTarget(routineExerciseId, sets, reps, restSeconds);
       setEditingExercise(null);
       loadRoutineData();
     } catch (error) {
@@ -688,7 +672,8 @@ export default function WorkoutSessionScreen() {
     }
 
     try {
-      const startTimeIso = new Date(startedAtMsRef.current).toISOString();
+      const effectiveStartedAtMs = startedAtMsRef.current ?? Date.now();
+      const startTimeIso = new Date(effectiveStartedAtMs).toISOString();
       const endTimeIso = new Date().toISOString();
 
       isFinalizedOrDiscardedRef.current = true;

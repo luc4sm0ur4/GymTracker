@@ -37,12 +37,12 @@ export function PlateCalculatorModal({
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [targetInput, setTargetInput] = useState('60');
   const [barWeight, setBarWeight] = useState<number>(20);
-  const [enabledPlatesByUnit, setEnabledPlatesByUnit] = useState<
-    Record<WeightUnit, number[]>
-  >({
-    kg: [...DEFAULT_ENABLED_PLATES.kg],
-    lb: [...DEFAULT_ENABLED_PLATES.lb],
-  });
+  const [enabledPlatesByUnit, setEnabledPlatesByUnit] = useState<Record<WeightUnit, number[]>>(
+    {
+      kg: [...DEFAULT_ENABLED_PLATES.kg],
+      lb: [...DEFAULT_ENABLED_PLATES.lb],
+    }
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -52,9 +52,7 @@ export function PlateCalculatorModal({
 
     const defaultTarget = currentUnit === 'lb' ? 135 : 60;
     const startVal =
-      initialTargetWeight && initialTargetWeight > 0
-        ? initialTargetWeight
-        : defaultTarget;
+      initialTargetWeight && initialTargetWeight > 0 ? initialTargetWeight : defaultTarget;
 
     setTargetInput(String(startVal));
     setBarWeight(inferDefaultBarWeight(currentUnit, startVal));
@@ -104,12 +102,7 @@ export function PlateCalculatorModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.header}>
@@ -156,17 +149,11 @@ export function PlateCalculatorModal({
                 onChangeText={setTargetInput}
               />
 
-              <TouchableOpacity
-                style={styles.stepBtn}
-                onPress={() => adjustTarget(smallStep)}
-              >
+              <TouchableOpacity style={styles.stepBtn} onPress={() => adjustTarget(smallStep)}>
                 <Text style={styles.stepBtnText}>+{smallStep}</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.stepBtn}
-                onPress={() => adjustTarget(largeStep)}
-              >
+              <TouchableOpacity style={styles.stepBtn} onPress={() => adjustTarget(largeStep)}>
                 <Text style={styles.stepBtnText}>+{largeStep}</Text>
               </TouchableOpacity>
             </View>
@@ -185,12 +172,7 @@ export function PlateCalculatorModal({
                     style={[styles.barChip, active && styles.barChipActive]}
                     onPress={() => setBarWeight(preset.weight)}
                   >
-                    <Text
-                      style={[
-                        styles.barChipText,
-                        active && styles.barChipTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.barChipText, active && styles.barChipTextActive]}>
                       {preset.label}
                     </Text>
                   </TouchableOpacity>
@@ -234,12 +216,7 @@ export function PlateCalculatorModal({
                           },
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.plateBlockText,
-                            { color: plate.textColor },
-                          ]}
-                        >
+                        <Text style={[styles.plateBlockText, { color: plate.textColor }]}>
                           {plate.label}
                         </Text>
                       </View>
@@ -277,10 +254,7 @@ export function PlateCalculatorModal({
                 return (
                   <TouchableOpacity
                     key={plate.weight}
-                    style={[
-                      styles.plateToggleChip,
-                      enabled && styles.plateToggleChipActive,
-                    ]}
+                    style={[styles.plateToggleChip, enabled && styles.plateToggleChipActive]}
                     onPress={() => togglePlateAvailability(plate.weight)}
                   >
                     <View
@@ -290,10 +264,7 @@ export function PlateCalculatorModal({
                       ]}
                     />
                     <Text
-                      style={[
-                        styles.plateToggleText,
-                        enabled && styles.plateToggleTextActive,
-                      ]}
+                      style={[styles.plateToggleText, enabled && styles.plateToggleTextActive]}
                     >
                       {plate.weight} {weightUnit}
                     </Text>

@@ -161,8 +161,7 @@ export default function WorkoutHistoryDetailScreen() {
     setEditableLogs((prev) =>
       prev.map((item, idx) => {
         if (idx !== flatIndex) return item;
-        const nextIdx =
-          (SET_TYPE_CYCLE.indexOf(item.set_type) + 1) % SET_TYPE_CYCLE.length;
+        const nextIdx = (SET_TYPE_CYCLE.indexOf(item.set_type) + 1) % SET_TYPE_CYCLE.length;
         return { ...item, set_type: SET_TYPE_CYCLE[nextIdx] };
       })
     );
@@ -201,12 +200,8 @@ export default function WorkoutHistoryDetailScreen() {
       const nextSetNum = (counters.get(item.exercise_id) || 0) + 1;
       counters.set(item.exercise_id, nextSetNum);
 
-      const enteredWeight =
-        parseFloat(String(item.weightInput).replace(',', '.')) || 0;
-      const weightKg = settingsService.fromDisplayWeight(
-        enteredWeight,
-        weightUnit
-      );
+      const enteredWeight = parseFloat(String(item.weightInput).replace(',', '.')) || 0;
+      const weightKg = settingsService.fromDisplayWeight(enteredWeight, weightUnit);
       const reps = parseInt(item.repsInput, 10) || 0;
 
       return {
@@ -280,9 +275,7 @@ export default function WorkoutHistoryDetailScreen() {
   });
   const durationMin = Math.max(
     1,
-    Math.round(
-      (new Date(session.end_time).getTime() - startDate.getTime()) / 60000
-    )
+    Math.round((new Date(session.end_time).getTime() - startDate.getTime()) / 60000)
   );
 
   return (
@@ -301,10 +294,7 @@ export default function WorkoutHistoryDetailScreen() {
         </View>
 
         <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={styles.deleteHeaderBtn}
-            onPress={handleDeleteSession}
-          >
+          <TouchableOpacity style={styles.deleteHeaderBtn} onPress={handleDeleteSession}>
             <Ionicons name="trash-outline" size={18} color="#EF4444" />
           </TouchableOpacity>
 
@@ -316,10 +306,7 @@ export default function WorkoutHistoryDetailScreen() {
         </View>
       </View>
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {/* Resumo da Sessão */}
         <View style={styles.kpiRow}>
           <View style={styles.kpiCard}>
@@ -374,17 +361,14 @@ export default function WorkoutHistoryDetailScreen() {
 
             <View style={styles.tableHeader}>
               <Text style={[styles.colHeader, { width: 42 }]}>TIPO</Text>
-              <Text style={[styles.colHeader, { flex: 1 }]}>
-                {weightUnit.toUpperCase()}
-              </Text>
+              <Text style={[styles.colHeader, { flex: 1 }]}>{weightUnit.toUpperCase()}</Text>
               <Text style={[styles.colHeader, { flex: 1 }]}>REPS</Text>
               <Text style={[styles.colHeader, { width: 34 }]}> </Text>
             </View>
 
             {group.items.map(({ item, flatIndex }, localIdx) => {
               const meta = SET_TYPE_META[item.set_type];
-              const badgeText =
-                item.set_type === 'normal' ? String(localIdx + 1) : meta.badge;
+              const badgeText = item.set_type === 'normal' ? String(localIdx + 1) : meta.badge;
 
               return (
                 <View key={item.tempKey} style={styles.setRow}>
@@ -405,9 +389,7 @@ export default function WorkoutHistoryDetailScreen() {
                     keyboardType="decimal-pad"
                     selectTextOnFocus
                     value={item.weightInput}
-                    onChangeText={(val) =>
-                      handleUpdateField(flatIndex, 'weightInput', val)
-                    }
+                    onChangeText={(val) => handleUpdateField(flatIndex, 'weightInput', val)}
                   />
 
                   <TextInput
@@ -415,9 +397,7 @@ export default function WorkoutHistoryDetailScreen() {
                     keyboardType="numeric"
                     selectTextOnFocus
                     value={item.repsInput}
-                    onChangeText={(val) =>
-                      handleUpdateField(flatIndex, 'repsInput', val)
-                    }
+                    onChangeText={(val) => handleUpdateField(flatIndex, 'repsInput', val)}
                   />
 
                   <TouchableOpacity

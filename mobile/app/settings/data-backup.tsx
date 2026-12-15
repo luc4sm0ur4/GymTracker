@@ -7,29 +7,7 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { localDbService } from '../../src/services/localDbService';
 import { settingsService, DEFAULT_SETTINGS } from '../../src/services/settingsService';
-
-export const createPreRestoreSafetyBackup = async (): Promise<string> => {
-  const docDir = FileSystem.documentDirectory;
-  if (!docDir) {
-    throw new Error('Diretório de documentos indisponível no dispositivo.');
-  }
-
-  const dbData = localDbService.exportDatabaseJSON();
-  const safetyPayload = {
-    ...dbData,
-    settings: settingsService.getSettings(),
-  };
-
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `gymtracker_pre_restore_${timestamp}.json`;
-  const fileUri = docDir.endsWith('/') ? `${docDir}${filename}` : `${docDir}/${filename}`;
-
-  await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(safetyPayload, null, 2), {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
-
-  return fileUri;
-};
+import { createPreRestoreSafetyBackup } from '../../src/services/backupStorageService';
 
 export default function DataBackupScreen() {
   const router = useRouter();
@@ -71,7 +49,9 @@ export default function DataBackupScreen() {
         return;
       }
 
-      const fileUri = baseDir.endsWith('/') ? `${baseDir}${filename}` : `${baseDir}/${filename}`;
+      const fileUri = baseDir.endsWith('/')
+        ? `${baseDir}${filename}`
+        : `${baseDir}/${filename}`;
 
       await FileSystem.writeAsStringAsync(fileUri, jsonString, {
         encoding: FileSystem.EncodingType.UTF8,
@@ -167,14 +147,16 @@ export default function DataBackupScreen() {
                           ? rawSettings.oneRmFormula
                           : 'epley',
                       language:
-                        typeof rawSettings.language === 'string' &&
-                        rawSettings.language.trim()
+                        typeof rawSettings.language === 'string' && rawSettings.language.trim()
                           ? rawSettings.language.trim()
                           : DEFAULT_SETTINGS.language,
                     });
                   }
                 } catch (settingsErr) {
-                  console.warn('Preferências inválidas ignoradas na restauração:', settingsErr);
+                  console.warn(
+                    'Preferências inválidas ignoradas na restauração:',
+                    settingsErr
+                  );
                 }
 
                 Alert.alert(
@@ -237,7 +219,11 @@ export default function DataBackupScreen() {
         {/* Seção 1: Fazer backup */}
         <Text style={styles.sectionLabel}>Fazer backup</Text>
         <View style={styles.groupCard}>
-          <TouchableOpacity style={styles.rowItem} onPress={handleExportBackup} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={styles.rowItem}
+            onPress={handleExportBackup}
+            activeOpacity={0.7}
+          >
             <View style={[styles.iconBox, { backgroundColor: '#3B82F6' }]}>
               <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
             </View>
@@ -249,7 +235,11 @@ export default function DataBackupScreen() {
         {/* Seção 2: Trazer dados */}
         <Text style={styles.sectionLabel}>Trazer dados</Text>
         <View style={styles.groupCard}>
-          <TouchableOpacity style={styles.rowItem} onPress={handleImportBackup} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={styles.rowItem}
+            onPress={handleImportBackup}
+            activeOpacity={0.7}
+          >
             <View style={[styles.iconBox, { backgroundColor: '#06B6D4' }]}>
               <Ionicons name="cloud-download-outline" size={18} color="#FFFFFF" />
             </View>
@@ -284,7 +274,11 @@ export default function DataBackupScreen() {
 
         {/* Seção 3: Redefinir tudo */}
         <View style={styles.resetCard}>
-          <TouchableOpacity style={styles.rowItem} onPress={handleResetAll} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={styles.rowItem}
+            onPress={handleResetAll}
+            activeOpacity={0.7}
+          >
             <View style={[styles.iconBox, { backgroundColor: '#EF4444' }]}>
               <Ionicons name="trash-outline" size={18} color="#FFFFFF" />
             </View>

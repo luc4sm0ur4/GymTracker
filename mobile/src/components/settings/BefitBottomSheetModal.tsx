@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-} from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
 
 export interface BefitPillOption {
   id: string;
@@ -32,17 +26,8 @@ export function BefitBottomSheetModal({
   onClose,
 }: BefitBottomSheetModalProps) {
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity
-        style={styles.modalOverlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={onClose}>
         <TouchableOpacity activeOpacity={1} style={styles.befitSheet}>
           <View style={styles.sheetDragHandle} />
           <Text style={styles.befitSheetTitle}>{title}</Text>
@@ -54,10 +39,7 @@ export function BefitBottomSheetModal({
                 <TouchableOpacity
                   key={item.id}
                   activeOpacity={0.8}
-                  style={[
-                    styles.befitPill,
-                    isSelected && styles.befitPillSelected,
-                  ]}
+                  style={[styles.befitPill, isSelected && styles.befitPillSelected]}
                   onPress={() => {
                     onSelect(item.id);
                     onClose();
@@ -75,9 +57,7 @@ export function BefitBottomSheetModal({
                   {item.subtitle ? (
                     <Text
                       style={[
-                        item.subtitleAccent
-                          ? styles.befitPillEquation
-                          : styles.befitPillSub,
+                        item.subtitleAccent ? styles.befitPillEquation : styles.befitPillSub,
                         isSelected &&
                           (item.subtitleAccent
                             ? styles.befitPillEquationSelected

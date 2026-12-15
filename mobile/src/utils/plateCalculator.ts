@@ -37,8 +37,22 @@ export const PLATES_BY_UNIT: Record<WeightUnit, PlateSpec[]> = {
     { weight: 15, label: '15', color: '#EAB308', textColor: '#000000', height: 80, width: 16 },
     { weight: 10, label: '10', color: '#22C55E', textColor: '#000000', height: 70, width: 15 },
     { weight: 5, label: '5', color: '#E2E8F0', textColor: '#000000', height: 58, width: 14 },
-    { weight: 2.5, label: '2.5', color: '#94A3B8', textColor: '#000000', height: 48, width: 14 },
-    { weight: 1.25, label: '1.25', color: '#38BDF8', textColor: '#000000', height: 40, width: 14 },
+    {
+      weight: 2.5,
+      label: '2.5',
+      color: '#94A3B8',
+      textColor: '#000000',
+      height: 48,
+      width: 14,
+    },
+    {
+      weight: 1.25,
+      label: '1.25',
+      color: '#38BDF8',
+      textColor: '#000000',
+      height: 40,
+      width: 14,
+    },
   ],
   lb: [
     { weight: 45, label: '45', color: '#3B82F6', textColor: '#FFFFFF', height: 96, width: 18 },
@@ -46,7 +60,14 @@ export const PLATES_BY_UNIT: Record<WeightUnit, PlateSpec[]> = {
     { weight: 25, label: '25', color: '#22C55E', textColor: '#000000', height: 76, width: 16 },
     { weight: 10, label: '10', color: '#E2E8F0', textColor: '#000000', height: 64, width: 15 },
     { weight: 5, label: '5', color: '#EF4444', textColor: '#FFFFFF', height: 52, width: 14 },
-    { weight: 2.5, label: '2.5', color: '#94A3B8', textColor: '#000000', height: 42, width: 14 },
+    {
+      weight: 2.5,
+      label: '2.5',
+      color: '#94A3B8',
+      textColor: '#000000',
+      height: 42,
+      width: 14,
+    },
   ],
 };
 

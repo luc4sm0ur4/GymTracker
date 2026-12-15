@@ -7,10 +7,19 @@ interface UseWorkoutTimersOptions {
   onAppBackground?: () => void;
 }
 
+export interface RestTimerTickResult {
+  restTimeLeft: number | null;
+  finished: boolean;
+  shouldCountdownAlert: boolean;
+  nextLastAlertedSecond: number | null;
+  nextRestEndAtMs: number | null;
+}
+
 export function formatElapsedSeconds(seconds: number): string {
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
+  const safeSeconds = Math.max(0, Math.floor(seconds));
+  const hrs = Math.floor(safeSeconds / 3600);
+  const mins = Math.floor((safeSeconds % 3600) / 60);
+  const secs = safeSeconds % 60;
 
   if (hrs > 0) {
     return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
@@ -18,8 +27,61 @@ export function formatElapsedSeconds(seconds: number): string {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
+export function calculateElapsedSeconds(startedAtMs: number, nowMs: number): number {
+  return Math.max(0, Math.floor((nowMs - startedAtMs) / 1000));
+}
+
+export function computeRestTimerTick(
+  restEndAtMs: number | null,
+  nowMs: number,
+  lastAlertedSecond: number | null
+): RestTimerTickResult {
+  if (restEndAtMs === null) {
+    return {
+      restTimeLeft: null,
+      finished: false,
+      shouldCountdownAlert: false,
+      nextLastAlertedSecond: null,
+      nextRestEndAtMs: null,
+    };
+  }
+
+  const remainingMs = restEndAtMs - nowMs;
+
+  if (remainingMs <= 0) {
+    return {
+      restTimeLeft: null,
+      finished: true,
+      shouldCountdownAlert: false,
+      nextLastAlertedSecond: null,
+      nextRestEndAtMs: null,
+    };
+  }
+
+  const remainingSecs = Math.ceil(remainingMs / 1000);
+  const shouldCountdownAlert = remainingSecs <= 5 && lastAlertedSecond !== remainingSecs;
+
+  return {
+    restTimeLeft: remainingSecs,
+    finished: false,
+    shouldCountdownAlert,
+    nextLastAlertedSecond: shouldCountdownAlert ? remainingSecs : lastAlertedSecond,
+    nextRestEndAtMs: restEndAtMs,
+  };
+}
+
+export function computeExtendedRestEndMs(
+  currentRestEndAtMs: number | null,
+  secondsToAdd: number,
+  nowMs: number
+): number {
+  const baseEnd =
+    currentRestEndAtMs !== null && currentRestEndAtMs > nowMs ? currentRestEndAtMs : nowMs;
+  return baseEnd + secondsToAdd * 1000;
+}
+
 export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = {}) {
-  const startedAtMsRef = useRef<number>(Date.now());
+  const startedAtMsRef = useRef<number | null>(null);
   const restEndAtMsRef = useRef<number | null>(null);
   const lastAlertedSecondRef = useRef<number | null>(null);
   const onAppBackgroundRef = useRef(onAppBackground);
@@ -37,29 +99,28 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
 
   const syncTimersWithClock = useCallback(() => {
     const now = Date.now();
+    if (startedAtMsRef.current === null) {
+      startedAtMsRef.current = now;
+    }
 
-    const elapsed = Math.max(0, Math.floor((now - startedAtMsRef.current) / 1000));
-    setElapsedSeconds(elapsed);
+    setElapsedSeconds(calculateElapsedSeconds(startedAtMsRef.current, now));
 
-    if (restEndAtMsRef.current !== null) {
-      const remainingMs = restEndAtMsRef.current - now;
+    const tick = computeRestTimerTick(
+      restEndAtMsRef.current,
+      now,
+      lastAlertedSecondRef.current
+    );
 
-      if (remainingMs <= 0) {
-        restEndAtMsRef.current = null;
-        lastAlertedSecondRef.current = null;
-        setRestTimeLeft(null);
-        alertService.playBeep();
-        alertService.vibrateDone();
-      } else {
-        const remainingSecs = Math.ceil(remainingMs / 1000);
-        setRestTimeLeft(remainingSecs);
+    restEndAtMsRef.current = tick.nextRestEndAtMs;
+    lastAlertedSecondRef.current = tick.nextLastAlertedSecond;
+    setRestTimeLeft(tick.restTimeLeft);
 
-        if (remainingSecs <= 5 && lastAlertedSecondRef.current !== remainingSecs) {
-          lastAlertedSecondRef.current = remainingSecs;
-          alertService.playBeep();
-          alertService.vibrateTick();
-        }
-      }
+    if (tick.finished) {
+      alertService.playBeep();
+      alertService.vibrateDone();
+    } else if (tick.shouldCountdownAlert) {
+      alertService.playBeep();
+      alertService.vibrateTick();
     }
   }, []);
 
@@ -91,11 +152,7 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
 
   const addRestTime = useCallback((secondsToAdd: number) => {
     const now = Date.now();
-    const baseEnd =
-      restEndAtMsRef.current !== null && restEndAtMsRef.current > now
-        ? restEndAtMsRef.current
-        : now;
-    const updatedEnd = baseEnd + secondsToAdd * 1000;
+    const updatedEnd = computeExtendedRestEndMs(restEndAtMsRef.current, secondsToAdd, now);
     restEndAtMsRef.current = updatedEnd;
 
     const remainingSecs = Math.max(1, Math.ceil((updatedEnd - now) / 1000));
@@ -113,12 +170,13 @@ export function useWorkoutTimers({ onAppBackground }: UseWorkoutTimersOptions = 
 
   const restoreTimersFromDraft = useCallback(
     (startedAtMs: number, restEndAtMs?: number | null) => {
+      const now = Date.now();
       startedAtMsRef.current = startedAtMs;
-      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)));
+      setElapsedSeconds(calculateElapsedSeconds(startedAtMs, now));
 
-      if (typeof restEndAtMs === 'number' && restEndAtMs > Date.now()) {
+      if (typeof restEndAtMs === 'number' && restEndAtMs > now) {
         restEndAtMsRef.current = restEndAtMs;
-        setRestTimeLeft(Math.max(1, Math.ceil((restEndAtMs - Date.now()) / 1000)));
+        setRestTimeLeft(Math.max(1, Math.ceil((restEndAtMs - now) / 1000)));
       }
     },
     []

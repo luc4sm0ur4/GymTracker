@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  ScrollView,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService } from '../src/services/localDbService';
@@ -11,20 +19,19 @@ export default function CreateRoutineScreen() {
 
   const handleSave = () => {
     if (!name.trim()) {
-      Alert.alert("Atenção", "Por favor, informe o nome do treino.");
+      Alert.alert('Atenção', 'Por favor, informe o nome do treino.');
       return;
     }
 
     try {
       localDbService.createRoutine(name.trim(), description.trim());
-      Alert.alert(
-        "Sucesso",
-        "Treino criado com sucesso!",
-        [{ text: "OK", onPress: () => router.back() }]
-      );
-    } catch (error: any) {
-      console.error("Erro ao criar treino:", error);
-      Alert.alert("Erro ao Salvar", error?.message || String(error));
+      Alert.alert('Sucesso', 'Treino criado com sucesso!', [
+        { text: 'OK', onPress: () => router.back() },
+      ]);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Erro ao criar treino:', error);
+      Alert.alert('Erro ao Salvar', message);
     }
   };
 
@@ -71,13 +78,37 @@ export default function CreateRoutineScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000000' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 60, paddingBottom: 16, backgroundColor: '#121212', borderBottomWidth: 1, borderColor: '#1E1E1E' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 60,
+    paddingBottom: 16,
+    backgroundColor: '#121212',
+    borderBottomWidth: 1,
+    borderColor: '#1E1E1E',
+  },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
   saveText: { color: '#00ff00', fontSize: 16, fontWeight: 'bold' },
   content: { padding: 20 },
   label: { color: '#888888', fontSize: 12, fontWeight: 'bold', marginBottom: 8 },
-  input: { backgroundColor: '#121212', color: '#FFFFFF', fontSize: 16, borderRadius: 8, padding: 14, borderWidth: 1, borderColor: '#1E1E1E' },
+  input: {
+    backgroundColor: '#121212',
+    color: '#FFFFFF',
+    fontSize: 16,
+    borderRadius: 8,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#1E1E1E',
+  },
   textArea: { height: 90, textAlignVertical: 'top' },
-  saveButton: { backgroundColor: '#00ff00', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 32 },
-  saveButtonText: { color: '#000000', fontSize: 18, fontWeight: 'bold' }
+  saveButton: {
+    backgroundColor: '#00ff00',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 32,
+  },
+  saveButtonText: { color: '#000000', fontSize: 18, fontWeight: 'bold' },
 });

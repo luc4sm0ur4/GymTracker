@@ -40,8 +40,7 @@ export function ExercisePickerModal({
     if (!q) return exercises;
     return exercises.filter(
       (item) =>
-        item.exercise_name.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+        item.exercise_name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
     );
   }, [exercises, pickerSearch]);
 
@@ -51,12 +50,7 @@ export function ExercisePickerModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
@@ -84,10 +78,7 @@ export function ExercisePickerModal({
               const isSelected = selectedExerciseId === item.exercise_id;
               return (
                 <TouchableOpacity
-                  style={[
-                    styles.pickerRow,
-                    isSelected && styles.pickerRowSelected,
-                  ]}
+                  style={[styles.pickerRow, isSelected && styles.pickerRowSelected]}
                   onPress={() => handleChoose(item)}
                 >
                   <ExerciseMediaPreview

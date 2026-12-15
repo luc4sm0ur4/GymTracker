@@ -10,11 +10,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService } from '../../src/services/localDbService';
-import {
-  settingsService,
-  WeightUnit,
-  OneRmFormula,
-} from '../../src/services/settingsService';
+import { settingsService, WeightUnit, OneRmFormula } from '../../src/services/settingsService';
 import { ProgressChart, ChartDataPoint } from '../../src/components/ProgressChart';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
 import { ProgressKpiStrip } from '../../src/components/progress/ProgressKpiStrip';
@@ -83,9 +79,7 @@ export default function ProgressTabScreen() {
       if (options.length > 0) {
         const currentId = selectedExerciseIdRef.current;
         const stillExists =
-          currentId !== null
-            ? options.find((o) => o.exercise_id === currentId)
-            : null;
+          currentId !== null ? options.find((o) => o.exercise_id === currentId) : null;
         const target = stillExists || options[0];
         selectedExerciseIdRef.current = target.exercise_id;
         setSelectedExercise(target);
@@ -162,10 +156,7 @@ export default function ProgressTabScreen() {
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.settingsBtn}
-          onPress={() => router.push('/settings')}
-        >
+        <TouchableOpacity style={styles.settingsBtn} onPress={() => router.push('/settings')}>
           <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
@@ -177,8 +168,8 @@ export default function ProgressTabScreen() {
           </View>
           <Text style={styles.globalEmptyTitle}>Nenhum dado de treino ainda</Text>
           <Text style={styles.globalEmptySub}>
-            Inicie e conclua uma sessão de treino na aba Treinos para desbloquear os
-            gráficos de carga, 1RM estimado e volume.
+            Inicie e conclua uma sessão de treino na aba Treinos para desbloquear os gráficos
+            de carga, 1RM estimado e volume.
           </Text>
         </View>
       ) : (
@@ -222,8 +213,7 @@ export default function ProgressTabScreen() {
               contentContainerStyle={styles.quickChipsRow}
             >
               {availableExercises.slice(0, 8).map((item) => {
-                const active =
-                  selectedExercise?.exercise_id === item.exercise_id;
+                const active = selectedExercise?.exercise_id === item.exercise_id;
                 return (
                   <TouchableOpacity
                     key={item.exercise_id}
@@ -231,10 +221,7 @@ export default function ProgressTabScreen() {
                     onPress={() => handleSelectExercise(item)}
                   >
                     <Text
-                      style={[
-                        styles.quickChipText,
-                        active && styles.quickChipTextActive,
-                      ]}
+                      style={[styles.quickChipText, active && styles.quickChipTextActive]}
                       numberOfLines={1}
                     >
                       {item.exercise_name}
@@ -245,11 +232,7 @@ export default function ProgressTabScreen() {
             </ScrollView>
           )}
 
-          <ProgressKpiStrip
-            kpis={kpis}
-            weightUnit={weightUnit}
-            oneRmFormula={oneRmFormula}
-          />
+          <ProgressKpiStrip kpis={kpis} weightUnit={weightUnit} oneRmFormula={oneRmFormula} />
 
           {/* Card Principal do Gráfico */}
           <View style={styles.chartCard}>

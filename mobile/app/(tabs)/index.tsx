@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -44,6 +44,7 @@ export default function DashboardHomeScreen() {
   const [latestSession, setLatestSession] = useState<WorkoutSession | null>(null);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [activeDraft, setActiveDraft] = useState<ActiveWorkoutDraft | null>(null);
+  const [nowMs, setNowMs] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -63,6 +64,7 @@ export default function DashboardHomeScreen() {
       setLatestSession(last);
       setRoutines(allRoutines);
       setActiveDraft(draft);
+      setNowMs(Date.now());
     } catch (error) {
       console.error('Erro ao carregar dados do Dashboard:', error);
     } finally {
@@ -76,6 +78,14 @@ export default function DashboardHomeScreen() {
       loadDashboardData();
     }, [loadDashboardData])
   );
+
+  useEffect(() => {
+    if (!activeDraft) return;
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [activeDraft]);
 
   const handleDiscardDraft = () => {
     Alert.alert(
@@ -96,7 +106,8 @@ export default function DashboardHomeScreen() {
   };
 
   const formatElapsedSince = (startedAtMs: number) => {
-    const mins = Math.max(1, Math.floor((Date.now() - startedAtMs) / 60000));
+    const referenceNow = nowMs > 0 ? nowMs : startedAtMs;
+    const mins = Math.max(1, Math.floor((referenceNow - startedAtMs) / 60000));
     if (mins < 60) return `Iniciado há ${mins} min`;
     const hrs = Math.floor(mins / 60);
     const remMins = mins % 60;
@@ -120,10 +131,7 @@ export default function DashboardHomeScreen() {
   };
 
   const calculateSessionVolume = (session: WorkoutSession) => {
-    const totalKg = session.logs.reduce(
-      (acc, l) => acc + l.weight_kg * l.reps_completed,
-      0
-    );
+    const totalKg = session.logs.reduce((acc, l) => acc + l.weight_kg * l.reps_completed, 0);
     return settingsService.toDisplayWeight(totalKg, weightUnit);
   };
 
@@ -162,10 +170,7 @@ export default function DashboardHomeScreen() {
             <Ionicons name="time-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => router.push('/progression')}
-          >
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/progression')}>
             <Ionicons name="stats-chart" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
@@ -222,10 +227,7 @@ export default function DashboardHomeScreen() {
                   <Text style={styles.resumeDraftBtnText}>Retomar Treino</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.discardDraftBtn}
-                  onPress={handleDiscardDraft}
-                >
+                <TouchableOpacity style={styles.discardDraftBtn} onPress={handleDiscardDraft}>
                   <Ionicons name="trash-outline" size={16} color="#EF4444" />
                 </TouchableOpacity>
               </View>
@@ -266,12 +268,7 @@ export default function DashboardHomeScreen() {
                     <View style={[styles.dayDot, isActive && styles.dayDotActive]}>
                       {isActive && <Ionicons name="checkmark" size={12} color="#000000" />}
                     </View>
-                    <Text
-                      style={[
-                        styles.dayLabelText,
-                        isActive && styles.dayLabelTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.dayLabelText, isActive && styles.dayLabelTextActive]}>
                       {dayLabel}
                     </Text>
                   </View>
@@ -423,9 +420,7 @@ export default function DashboardHomeScreen() {
               onPress={() => router.push('/create-routine')}
             >
               <Ionicons name="add-circle-outline" size={32} color="#00ff00" />
-              <Text style={styles.createPromptText}>
-                Cadastrar Minha Primeira Rotina
-              </Text>
+              <Text style={styles.createPromptText}>Cadastrar Minha Primeira Rotina</Text>
             </TouchableOpacity>
           ) : (
             routines.map((item) => (

@@ -33,9 +33,7 @@ export function ProgressChart({
   metricTitle,
 }: ProgressChartProps) {
   const [chartWidth, setChartWidth] = useState<number>(0);
-  const [selectedIndex, setSelectedIndex] = useState<number>(
-    Math.max(0, data.length - 1)
-  );
+  const [selectedIndex, setSelectedIndex] = useState<number>(Math.max(0, data.length - 1));
 
   useEffect(() => {
     const nextIdx = Math.max(0, data.length - 1);
@@ -142,9 +140,7 @@ export function ProgressChart({
   const safeIndex = Math.min(selectedIndex, data.length - 1);
   const activeItem = data[safeIndex];
   const prevItem = safeIndex > 0 ? data[safeIndex - 1] : null;
-  const delta = prevItem
-    ? Math.round((activeItem.value - prevItem.value) * 100) / 100
-    : null;
+  const delta = prevItem ? Math.round((activeItem.value - prevItem.value) * 100) / 100 : null;
 
   return (
     <View style={styles.wrapper} onLayout={handleLayout}>
@@ -171,12 +167,7 @@ export function ProgressChart({
                   size={12}
                   color={delta > 0 ? '#00ff00' : '#F87171'}
                 />
-                <Text
-                  style={[
-                    styles.deltaText,
-                    { color: delta > 0 ? '#00ff00' : '#F87171' },
-                  ]}
-                >
+                <Text style={[styles.deltaText, { color: delta > 0 ? '#00ff00' : '#F87171' }]}>
                   {delta > 0 ? `+${delta}` : delta} {unit}
                 </Text>
               </View>
@@ -278,13 +269,7 @@ export function ProgressChart({
                 )}
 
                 {isSelected && (
-                  <Circle
-                    cx={x}
-                    cy={y}
-                    r={9}
-                    fill={accentColor}
-                    fillOpacity="0.22"
-                  />
+                  <Circle cx={x} cy={y} r={9} fill={accentColor} fillOpacity="0.22" />
                 )}
 
                 <Circle
