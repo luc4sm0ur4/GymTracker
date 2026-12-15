@@ -30,6 +30,8 @@ module.exports = {
     '^expo-haptics$': '<rootDir>/src/__tests__/helpers/nativeModulesMock.js',
     '^expo-audio$': '<rootDir>/src/__tests__/helpers/nativeModulesMock.js',
     '^expo-av$': '<rootDir>/src/__tests__/helpers/nativeModulesMock.js',
+    '^expo-keep-awake$': '<rootDir>/src/__tests__/helpers/nativeModulesMock.js',
+    '^expo-notifications$': '<rootDir>/src/__tests__/helpers/nativeModulesMock.js',
   },
   clearMocks: true,
 };

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useKeepAwake } from 'expo-keep-awake';
 import {
   localDbService,
   Routine,
@@ -47,6 +48,7 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
   const minutes = Math.floor(restTimeLeft / 60);
   const seconds = restTimeLeft % 60;
   const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
   return (
     <View
       style={{
@@ -98,6 +100,8 @@ function RestTimerBar({ restTimeLeft, onAddTime, onCancel }: RestTimerBarProps) 
 }
 
 export default function WorkoutSessionScreen() {
+  useKeepAwake();
+
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const routineId = parseInt(Array.isArray(id) ? id[0] : id || '0', 10);
@@ -374,6 +378,7 @@ export default function WorkoutSessionScreen() {
   // Confirmação ao sair da tela de treino (Salvar Rascunho vs. Descartar)
   const handleRequestExit = useCallback(() => {
     if (isFinalizedOrDiscardedRef.current) {
+      clearRestReference();
       router.back();
       return;
     }
@@ -390,6 +395,7 @@ export default function WorkoutSessionScreen() {
 
     if (!hasAnyCompletedSet && !hasAnyEnteredWeight) {
       isFinalizedOrDiscardedRef.current = true;
+      clearRestReference();
       localDbService.clearActiveWorkoutDraft();
       router.back();
       return;
