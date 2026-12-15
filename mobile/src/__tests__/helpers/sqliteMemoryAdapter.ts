@@ -1,6 +1,8 @@
-import Database from 'better-sqlite3';
+import initSqlJs, { BindParams, Database as SqlJsDatabase, SqlJsStatic } from 'sql.js';
 
 export type SQLiteBindParam = string | number | null | boolean | Uint8Array;
+export type SqlJsBindArray = Array<string | number | null | Uint8Array>;
+
 export interface SQLiteRunResult {
   lastInsertRowId: number;
   changes: number;
@@ -13,13 +15,36 @@ export interface ExpoSQLiteCompatibleDatabase {
   getAllSync: <T>(source: string, params?: SQLiteBindParam[] | SQLiteBindParam) => T[];
   withTransactionSync: (task: () => void) => void;
   closeSync: () => void;
-  readonly raw: Database.Database;
+  readonly raw: SqlJsDatabase;
 }
+
+let sqlJsStatic: SqlJsStatic | null = null;
+let sqlJsInitPromise: Promise<SqlJsStatic> | null = null;
+
+export const ensureSqlJsReady = async (): Promise<SqlJsStatic> => {
+  if (sqlJsStatic) return sqlJsStatic;
+  if (!sqlJsInitPromise) {
+    sqlJsInitPromise = initSqlJs().then((instance) => {
+      sqlJsStatic = instance;
+      return instance;
+    });
+  }
+  return sqlJsInitPromise;
+};
+
+const getSqlJsSync = (): SqlJsStatic => {
+  if (!sqlJsStatic) {
+    throw new Error(
+      'sql.js ainda não foi inicializado. Verifique se ensureSqlJsReady() rodou no setup do Jest.'
+    );
+  }
+  return sqlJsStatic;
+};
 
 const normalizeParams = (
   params?: SQLiteBindParam[] | SQLiteBindParam,
   extraArgs: SQLiteBindParam[] = []
-): unknown[] => {
+): SqlJsBindArray => {
   if (params === undefined) return [];
   const rawList = Array.isArray(params) ? params : [params, ...extraArgs];
   return rawList.map((val) => {
@@ -31,13 +56,15 @@ const normalizeParams = (
 const allCreatedDatabases = new Set<ExpoSQLiteCompatibleDatabase>();
 
 export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
-  let nativeDb = new Database(':memory:');
+  let wasmDb: SqlJsDatabase | null = null;
+  let txDepth = 0;
 
-  const ensureOpen = (): Database.Database => {
-    if (!nativeDb.open) {
-      nativeDb = new Database(':memory:');
+  const ensureOpen = (): SqlJsDatabase => {
+    if (!wasmDb) {
+      const SQL = getSqlJsSync();
+      wasmDb = new SQL.Database();
     }
-    return nativeDb;
+    return wasmDb;
   };
 
   const runSync = (
@@ -45,11 +72,18 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
     params?: SQLiteBindParam[] | SQLiteBindParam,
     ...extraArgs: SQLiteBindParam[]
   ): SQLiteRunResult => {
-    const stmt = ensureOpen().prepare(source);
-    const info = stmt.run(...normalizeParams(params, extraArgs));
+    const db = ensureOpen();
+    const bound = normalizeParams(params, extraArgs);
+    db.run(source, bound as BindParams);
+    const changes = db.getRowsModified();
+    const idResult = db.exec('SELECT last_insert_rowid() AS id;');
+    const lastInsertRowId =
+      idResult.length > 0 && idResult[0].values.length > 0
+        ? Number(idResult[0].values[0][0])
+        : 0;
     return {
-      lastInsertRowId: Number(info.lastInsertRowid),
-      changes: info.changes,
+      lastInsertRowId,
+      changes,
     };
   };
 
@@ -58,9 +92,20 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
     params?: SQLiteBindParam[] | SQLiteBindParam,
     ...extraArgs: SQLiteBindParam[]
   ): T | null => {
-    const stmt = ensureOpen().prepare(source);
-    const row = stmt.get(...normalizeParams(params, extraArgs)) as T | undefined;
-    return row ?? null;
+    const db = ensureOpen();
+    const bound = normalizeParams(params, extraArgs);
+    const stmt = db.prepare(source);
+    try {
+      if (bound.length > 0) {
+        stmt.bind(bound as BindParams);
+      }
+      if (stmt.step()) {
+        return stmt.getAsObject() as T;
+      }
+      return null;
+    } finally {
+      stmt.free();
+    }
   };
 
   const getAllSync = <T>(
@@ -68,13 +113,47 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
     params?: SQLiteBindParam[] | SQLiteBindParam,
     ...extraArgs: SQLiteBindParam[]
   ): T[] => {
-    const stmt = ensureOpen().prepare(source);
-    return stmt.all(...normalizeParams(params, extraArgs)) as T[];
+    const db = ensureOpen();
+    const bound = normalizeParams(params, extraArgs);
+    const stmt = db.prepare(source);
+    const rows: T[] = [];
+    try {
+      if (bound.length > 0) {
+        stmt.bind(bound as BindParams);
+      }
+      while (stmt.step()) {
+        rows.push(stmt.getAsObject() as T);
+      }
+      return rows;
+    } finally {
+      stmt.free();
+    }
   };
 
   const withTransactionSync = (task: () => void): void => {
-    const tx = ensureOpen().transaction(task);
-    tx();
+    const db = ensureOpen();
+    const isOuter = txDepth === 0;
+    const savepointName = `sp_${txDepth}`;
+    txDepth += 1;
+
+    db.exec(isOuter ? 'BEGIN TRANSACTION;' : `SAVEPOINT ${savepointName};`);
+    try {
+      task();
+      db.exec(isOuter ? 'COMMIT;' : `RELEASE SAVEPOINT ${savepointName};`);
+    } catch (err) {
+      try {
+        db.exec(
+          isOuter
+            ? 'ROLLBACK;'
+            : `ROLLBACK TO SAVEPOINT ${savepointName}; RELEASE SAVEPOINT ${savepointName};`
+        );
+      } catch {
+        // ignora se a transação já foi revertida pelo SQLite
+      }
+      throw err;
+    } finally {
+      txDepth -= 1;
+    }
   };
 
   const instance: ExpoSQLiteCompatibleDatabase = {
@@ -86,9 +165,11 @@ export const createMemoryDatabase = (): ExpoSQLiteCompatibleDatabase => {
     getAllSync,
     withTransactionSync,
     closeSync: () => {
-      if (nativeDb.open) {
-        nativeDb.close();
+      if (wasmDb) {
+        wasmDb.close();
+        wasmDb = null;
       }
+      txDepth = 0;
     },
     get raw() {
       return ensureOpen();
@@ -115,7 +196,7 @@ export const resetAllMemoryDatabases = (): void => {
     try {
       instance.closeSync();
     } catch {
-      // Ignora erro ao fechar banco já encerrado
+      // ignora erro ao fechar banco já encerrado
     }
   }
 };
