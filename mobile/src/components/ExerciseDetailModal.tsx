@@ -1,12 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Exercise } from '../services/localDbService';
 import { MuscleGroupIcon } from './MuscleGroupIcon';
@@ -20,10 +13,7 @@ interface ExerciseDetailModalProps {
 
 type DetailTab = 'overview' | 'instructions';
 
-export function ExerciseDetailModal({
-  exercise,
-  onClose,
-}: ExerciseDetailModalProps) {
+export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [contentFit, setContentFit] = useState<'contain' | 'cover'>('contain');
 
@@ -60,9 +50,7 @@ export function ExerciseDetailModal({
 
           <TouchableOpacity
             style={styles.zoomBtn}
-            onPress={() =>
-              setContentFit((prev) => (prev === 'contain' ? 'cover' : 'contain'))
-            }
+            onPress={() => setContentFit((prev) => (prev === 'contain' ? 'cover' : 'contain'))}
           >
             <Ionicons
               name={contentFit === 'contain' ? 'scan-outline' : 'contract-outline'}
@@ -82,9 +70,7 @@ export function ExerciseDetailModal({
 
             {!!exercise.equipment && (
               <View style={styles.equipBadge}>
-                <Text style={styles.equipBadgeText}>
-                  {exercise.equipment.toUpperCase()}
-                </Text>
+                <Text style={styles.equipBadgeText}>{exercise.equipment.toUpperCase()}</Text>
               </View>
             )}
           </View>
@@ -96,9 +82,7 @@ export function ExerciseDetailModal({
               style={[styles.tabBtn, activeTab === 'overview' && styles.tabBtnActive]}
               onPress={() => setActiveTab('overview')}
             >
-              <Text
-                style={[styles.tabText, activeTab === 'overview' && styles.tabTextActive]}
-              >
+              <Text style={[styles.tabText, activeTab === 'overview' && styles.tabTextActive]}>
                 VISÃO GERAL
               </Text>
             </TouchableOpacity>
@@ -108,10 +92,7 @@ export function ExerciseDetailModal({
               onPress={() => setActiveTab('instructions')}
             >
               <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'instructions' && styles.tabTextActive,
-                ]}
+                style={[styles.tabText, activeTab === 'instructions' && styles.tabTextActive]}
               >
                 INSTRUÇÕES
               </Text>

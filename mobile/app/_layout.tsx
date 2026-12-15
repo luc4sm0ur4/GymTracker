@@ -24,8 +24,7 @@ const runDatabaseBoot = (): DbBootState => {
     initDatabase();
     return { initialized: true, error: null };
   } catch (err) {
-    const message =
-      err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     console.error('Erro ao inicializar o banco de dados SQLite:', err);
     return { initialized: false, error: message };
   }
@@ -151,7 +150,9 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000000' } }}>
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000000' } }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
 

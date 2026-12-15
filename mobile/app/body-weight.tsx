@@ -46,20 +46,13 @@ export default function BodyWeightScreen() {
   const handleAddEntry = () => {
     const parsed = parseFloat(weightInput.replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      Alert.alert(
-        'Valor Inválido',
-        `Informe um peso válido em ${weightUnit}.`
-      );
+      Alert.alert('Valor Inválido', `Informe um peso válido em ${weightUnit}.`);
       return;
     }
 
     try {
       const normalizedKg = settingsService.fromDisplayWeight(parsed, weightUnit);
-      localDbService.addBodyWeightLog(
-        normalizedKg,
-        new Date().toISOString(),
-        notesInput
-      );
+      localDbService.addBodyWeightLog(normalizedKg, new Date().toISOString(), notesInput);
       setWeightInput('');
       setNotesInput('');
       loadData();
@@ -143,10 +136,7 @@ export default function BodyWeightScreen() {
         <View style={{ width: 26 }} />
       </View>
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {/* Formulário de Novo Registro */}
         <View style={styles.formCard}>
           <Text style={styles.formTitle}>REGISTRAR PESAGEM</Text>
@@ -197,11 +187,7 @@ export default function BodyWeightScreen() {
                     styles.kpiValue,
                     {
                       color:
-                        kpis.delta === 0
-                          ? '#94A3B8'
-                          : kpis.delta > 0
-                            ? '#38BDF8'
-                            : '#00ff00',
+                        kpis.delta === 0 ? '#94A3B8' : kpis.delta > 0 ? '#38BDF8' : '#00ff00',
                     },
                   ]}
                 >
@@ -242,16 +228,11 @@ export default function BodyWeightScreen() {
           </View>
         ) : (
           logs.map((entry) => {
-            const displayWeight = settingsService.toDisplayWeight(
-              entry.weight_kg,
-              weightUnit
-            );
+            const displayWeight = settingsService.toDisplayWeight(entry.weight_kg, weightUnit);
             return (
               <View key={entry.id} style={styles.logRow}>
                 <View style={styles.datePill}>
-                  <Text style={styles.datePillText}>
-                    {formatDateFull(entry.date)}
-                  </Text>
+                  <Text style={styles.datePillText}>{formatDateFull(entry.date)}</Text>
                 </View>
 
                 <View style={{ flex: 1 }}>

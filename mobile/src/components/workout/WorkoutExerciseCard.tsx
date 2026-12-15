@@ -1,23 +1,10 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  RoutineExercise,
-  ExerciseLog,
-  SetType,
-} from '../../services/localDbService';
+import { RoutineExercise, ExerciseLog, SetType } from '../../services/localDbService';
 import { settingsService, WeightUnit } from '../../services/settingsService';
 import { ExerciseMediaPreview } from '../ExerciseMediaPreview';
-import {
-  evaluatePersonalRecord,
-  parseNumericInput,
-} from '../../utils/workoutMetrics';
+import { evaluatePersonalRecord, parseNumericInput } from '../../utils/workoutMetrics';
 
 export interface DraftSetItem {
   set_number: number;
@@ -71,11 +58,7 @@ interface WorkoutExerciseCardProps {
   onRemoveExercise: (routineExerciseId: number, exerciseName: string) => void;
   onOpenEditModal: (ex: RoutineExercise) => void;
   onCycleSetType: (exerciseId: number, setIndex: number) => void;
-  onApplyPreviousSet: (
-    exerciseId: number,
-    setIndex: number,
-    prevLog: ExerciseLog
-  ) => void;
+  onApplyPreviousSet: (exerciseId: number, setIndex: number, prevLog: ExerciseLog) => void;
   onUpdateSetLog: (
     exerciseId: number,
     setIndex: number,
@@ -110,10 +93,7 @@ export function WorkoutExerciseCard({
   onToggleSetCompleted,
 }: WorkoutExerciseCardProps) {
   const normalizedSetsForPr = logs.map((s) => ({
-    weight_kg: settingsService.fromDisplayWeight(
-      parseNumericInput(s.weight_kg),
-      weightUnit
-    ),
+    weight_kg: settingsService.fromDisplayWeight(parseNumericInput(s.weight_kg), weightUnit),
     reps_completed: s.reps_completed,
     set_type: s.set_type,
     completed: s.completed,
@@ -150,20 +130,13 @@ export function WorkoutExerciseCard({
               {exercise.exercise_details.category} • {exercise.rest_time_seconds}s
             </Text>
 
-            <View
-              style={[styles.prBadge, isNewSessionPR && styles.prBadgeNew]}
-            >
+            <View style={[styles.prBadge, isNewSessionPR && styles.prBadgeNew]}>
               <Ionicons
                 name="trophy"
                 size={11}
                 color={isNewSessionPR ? '#00ff00' : '#FFD700'}
               />
-              <Text
-                style={[
-                  styles.prBadgeText,
-                  isNewSessionPR && { color: '#00ff00' },
-                ]}
-              >
+              <Text style={[styles.prBadgeText, isNewSessionPR && { color: '#00ff00' }]}>
                 {isNewSessionPR
                   ? `NOVO PR: ${prDisplay} ${weightUnit}`
                   : `PR: ${prDisplay > 0 ? `${prDisplay} ${weightUnit}` : '—'}`}
@@ -188,11 +161,7 @@ export function WorkoutExerciseCard({
               onPress={() => onMoveExercise(exercise.id, 'up')}
               style={[styles.actionBtn, isFirst && styles.actionBtnDisabled]}
             >
-              <Ionicons
-                name="chevron-up"
-                size={14}
-                color={isFirst ? '#334155' : '#00ff00'}
-              />
+              <Ionicons name="chevron-up" size={14} color={isFirst ? '#334155' : '#00ff00'} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -200,11 +169,7 @@ export function WorkoutExerciseCard({
               onPress={() => onMoveExercise(exercise.id, 'down')}
               style={[styles.actionBtn, isLast && styles.actionBtnDisabled]}
             >
-              <Ionicons
-                name="chevron-down"
-                size={14}
-                color={isLast ? '#334155' : '#00ff00'}
-              />
+              <Ionicons name="chevron-down" size={14} color={isLast ? '#334155' : '#00ff00'} />
             </TouchableOpacity>
           </View>
 
@@ -218,9 +183,7 @@ export function WorkoutExerciseCard({
 
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() =>
-                onRemoveExercise(exercise.id, exercise.exercise_details.name)
-              }
+              onPress={() => onRemoveExercise(exercise.id, exercise.exercise_details.name)}
             >
               <Ionicons name="close-circle-outline" size={14} color="#EF4444" />
             </TouchableOpacity>
@@ -232,9 +195,7 @@ export function WorkoutExerciseCard({
       <View style={styles.setsTableHeader}>
         <Text style={[styles.colLabel, { width: 34 }]}>SÉRIE</Text>
         <Text style={[styles.colLabel, { width: 76 }]}>ANTERIOR</Text>
-        <Text style={[styles.colLabel, { flex: 1 }]}>
-          {weightUnit.toUpperCase()}
-        </Text>
+        <Text style={[styles.colLabel, { flex: 1 }]}>{weightUnit.toUpperCase()}</Text>
         <Text style={[styles.colLabel, { flex: 1 }]}>REPS</Text>
         <Text style={[styles.colLabel, { width: 36, textAlign: 'center' }]}>OK</Text>
       </View>
@@ -271,9 +232,7 @@ export function WorkoutExerciseCard({
               activeOpacity={0.7}
               onPress={() => onCycleSetType(exercise.exercise_id, setIndex)}
             >
-              <Text
-                style={[styles.setNumberText, { color: typeStyle.color }]}
-              >
+              <Text style={[styles.setNumberText, { color: typeStyle.color }]}>
                 {setIndicatorLabel}
               </Text>
             </TouchableOpacity>
@@ -282,9 +241,7 @@ export function WorkoutExerciseCard({
               <TouchableOpacity
                 style={styles.prevBadgeBtn}
                 activeOpacity={0.7}
-                onPress={() =>
-                  onApplyPreviousSet(exercise.exercise_id, setIndex, prevSetLog)
-                }
+                onPress={() => onApplyPreviousSet(exercise.exercise_id, setIndex, prevSetLog)}
               >
                 <Text style={styles.prevBadgeText} numberOfLines={1}>
                   {prevDisplayWeight}×{prevSetLog.reps_completed}
@@ -305,9 +262,7 @@ export function WorkoutExerciseCard({
               onChangeText={(val) =>
                 onUpdateSetLog(exercise.exercise_id, setIndex, 'weight_kg', val)
               }
-              onEndEditing={() =>
-                onPropagateSetWeight(exercise.exercise_id, setIndex)
-              }
+              onEndEditing={() => onPropagateSetWeight(exercise.exercise_id, setIndex)}
             />
 
             <TextInput
@@ -317,12 +272,7 @@ export function WorkoutExerciseCard({
               selectTextOnFocus
               value={String(set.reps_completed)}
               onChangeText={(val) =>
-                onUpdateSetLog(
-                  exercise.exercise_id,
-                  setIndex,
-                  'reps_completed',
-                  val
-                )
+                onUpdateSetLog(exercise.exercise_id, setIndex, 'reps_completed', val)
               }
             />
 

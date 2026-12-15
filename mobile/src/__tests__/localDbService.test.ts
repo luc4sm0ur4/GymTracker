@@ -1,351 +1,401 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { db } from '../database/db';
+import {
+  openMemoryDatabaseSync,
+  resetAllMemoryDatabases,
+} from './helpers/sqliteMemoryAdapter';
+import { db, initDatabase } from '../database/db';
+import { DEFAULT_EXERCISES } from '../data/defaultExercises';
 import {
   localDbService,
   validateBackupPayload,
   MAX_SUPPORTED_BACKUP_VERSION,
+  SetType,
 } from '../services/localDbService';
+import { settingsService } from '../services/settingsService';
+import {
+  BackupFileWriter,
+  createPreRestoreSafetyBackup,
+} from '../services/backupStorageService';
+import { EncodingType } from 'expo-file-system/legacy';
 
-jest.mock('../database/db', () => {
-  const mockDb = {
-    execSync: jest.fn(),
-    runSync: jest.fn(() => ({ lastInsertRowId: 1, changes: 1 })),
-    getFirstSync: jest.fn(),
-    getAllSync: jest.fn(() => []),
-    withTransactionSync: jest.fn((cb: () => void) => cb()),
-  };
-  return {
-    db: mockDb,
-    CATALOG_VERSION: 1,
-    syncDefaultExercisesCatalog: jest.fn(() => 0),
-    syncDefaultExercisesInCurrentTx: jest.fn(() => 0),
-  };
-});
-
-jest.mock('../services/settingsService', () => ({
-  settingsService: {
-    getSettings: jest.fn(() => ({
-      oneRmFormula: 'epley',
-    })),
-    calculateEstimated1RM: jest.fn(
-      (weight: number, reps: number) => Math.round(weight * (1 + reps / 30) * 10) / 10
-    ),
-  },
+jest.mock('expo-sqlite', () => ({
+  openDatabaseSync: (name: string) => openMemoryDatabaseSync(name),
 }));
 
-const mockedDb = db as unknown as {
-  execSync: jest.Mock;
-  runSync: jest.Mock;
-  getFirstSync: jest.Mock;
-  getAllSync: jest.Mock;
-  withTransactionSync: jest.Mock;
-};
-
-describe('localDbService', () => {
+describe('localDbService (SQLite real em memória)', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockedDb.getAllSync.mockReturnValue([]);
-      mockedDb.withTransactionSync.mockImplementation((cb: unknown, ...args: unknown[]) => {
-        if (typeof cb === 'function') {
-          return (cb as (...args: unknown[]) => unknown)(...args);
-        }
-      });
+    resetAllMemoryDatabases();
+    settingsService.invalidateCache();
+    initDatabase();
   });
 
-  describe('validateBackupPayload (v1-v5, integridade referencial e faixas)', () => {
-    const validBaseBackup = {
-      version: 4,
-      exportedAt: '2026-12-10T10:00:00.000Z',
-      exercises: [{ id: 1, name: 'Supino Reto', category: 'Peito' }],
-      routines: [{ id: 10, name: 'Push A', description: '' }],
-      routine_exercises: [
-        {
-          id: 100,
-          routine_id: 10,
-          exercise_id: 1,
-          target_sets: 3,
-          target_reps: '10',
-          rest_time_seconds: 60,
-          order_index: 1,
-        },
-      ],
-      workout_sessions: [
-        {
-          id: 50,
-          routine_id: 10,
-          routine_name: 'Push A',
-          start_time: '2026-12-10T10:00:00.000Z',
-          end_time: '2026-12-10T10:45:00.000Z',
-        },
-      ],
-      exercise_logs: [
-        {
-          id: 500,
-          session_id: 50,
-          exercise_id: 1,
-          exercise_name: 'Supino Reto',
-          set_number: 1,
-          reps_completed: 10,
-          weight_kg: 80,
-          set_type: 'normal',
-        },
-      ],
-      body_weight_logs: [
-        {
-          id: 1,
-          date: '2026-12-10T08:00:00.000Z',
-          weight_kg: 78.5,
-        },
-      ],
-    };
+  describe('Catálogo de exercícios padrão e proteção contra sobrescrita (Item 1.3)', () => {
+    it('preserva nome, categoria e equipamento editados pelo usuário após reabrir o app e não duplica o exercício', () => {
+      const initialExercises = localDbService.getExercises();
+      const initialCount = initialExercises.length;
+      const target = initialExercises[0];
 
-    it('aceita backups válidos das versões 1 até a versão atual suportada', () => {
-      for (let v = 1; v <= MAX_SUPPORTED_BACKUP_VERSION; v++) {
-        expect(validateBackupPayload({ ...validBaseBackup, version: v })).toEqual({
-          valid: true,
-        });
-      }
+      const updated = localDbService.updateExercise(
+        target.id,
+        'Supino Reto Personalizado',
+        'Ombros',
+        'Máquina'
+      );
+      expect(updated).toBe(true);
+
+      // Simula reabertura do app + novo sync de catálogo
+      db.runSync("UPDATE app_meta SET value = '0' WHERE key = 'catalog_version';");
+      initDatabase();
+
+      const afterExercises = localDbService.getExercises();
+      expect(afterExercises.length).toBe(initialCount);
+
+      const reloaded = localDbService.getExerciseById(target.id);
+      expect(reloaded?.name).toBe('Supino Reto Personalizado');
+      expect(reloaded?.category).toBe('Ombros');
+      expect(reloaded?.equipment).toBe('Máquina');
+      expect(reloaded?.user_modified).toBe(1);
     });
 
-    it('rejeita versão futura com a mensagem exigida', () => {
-      const result = validateBackupPayload({
-        ...validBaseBackup,
-        version: MAX_SUPPORTED_BACKUP_VERSION + 1,
-      });
-      expect(result).toEqual({
-        valid: false,
-        error: 'Este backup foi criado por uma versão mais nova do app',
-      });
-    });
+    it('ao subir a versão do catálogo insere apenas exercícios novos sem tocar nos modificados pelo usuário', () => {
+      const all = localDbService.getExercises();
+      const modifiedEx = all[0];
+      const untouchedEx = all[1];
 
-    it('rejeita registros órfãos em routine_exercises, workout_sessions e exercise_logs', () => {
-      const orphanRoutineEx = validateBackupPayload({
-        ...validBaseBackup,
-        routine_exercises: [
-          { id: 100, routine_id: 999, exercise_id: 1 },
-        ],
-      });
-      expect(orphanRoutineEx.valid).toBe(false);
+      localDbService.updateExercise(
+        modifiedEx.id,
+        'Meu Exercício Editado',
+        modifiedEx.category,
+        modifiedEx.equipment
+      );
 
-      const orphanSessionRoutine = validateBackupPayload({
-        ...validBaseBackup,
-        workout_sessions: [
-          {
-            id: 50,
-            routine_id: 999,
-            start_time: '2026-12-10T10:00:00.000Z',
-            end_time: '2026-12-10T10:45:00.000Z',
-          },
-        ],
-      });
-      expect(orphanSessionRoutine.valid).toBe(false);
+      // Remove 1 exercício não modificado para simular entrada nova na próxima versão do catálogo
+      db.runSync('DELETE FROM exercises WHERE id = ?;', [untouchedEx.id]);
+      db.runSync("UPDATE app_meta SET value = '0' WHERE key = 'catalog_version';");
 
-      const orphanLogSession = validateBackupPayload({
-        ...validBaseBackup,
-        exercise_logs: [
-          {
-            id: 500,
-            session_id: 999,
-            exercise_id: 1,
-            set_number: 1,
-            reps_completed: 10,
-            weight_kg: 80,
-          },
-        ],
-      });
-      expect(orphanLogSession.valid).toBe(false);
-    });
+      initDatabase();
 
-    it('rejeita valores fora de faixa e datas inválidas', () => {
-      expect(
-        validateBackupPayload({
-          ...validBaseBackup,
-          exercise_logs: [
-            {
-              id: 500,
-              session_id: 50,
-              exercise_id: 1,
-              set_number: 1,
-              reps_completed: 10,
-              weight_kg: -5,
-            },
-          ],
-        }).valid
-      ).toBe(false);
-
-      expect(
-        validateBackupPayload({
-          ...validBaseBackup,
-          exercise_logs: [
-            {
-              id: 500,
-              session_id: 50,
-              exercise_id: 1,
-              set_number: 0,
-              reps_completed: 10,
-              weight_kg: 50,
-            },
-          ],
-        }).valid
-      ).toBe(false);
-
-      expect(
-        validateBackupPayload({
-          ...validBaseBackup,
-          workout_sessions: [
-            {
-              id: 50,
-              routine_id: null,
-              start_time: 'data-invalida',
-              end_time: '2026-12-10T10:45:00.000Z',
-            },
-          ],
-        }).valid
-      ).toBe(false);
+      const afterAll = localDbService.getExercises();
+      expect(afterAll.length).toBe(DEFAULT_EXERCISES.length);
+      expect(localDbService.getExerciseById(modifiedEx.id)?.name).toBe(
+        'Meu Exercício Editado'
+      );
+      expect(afterAll.some((e) => e.name === untouchedEx.name)).toBe(true);
     });
   });
 
-  describe('importDatabaseJSON e exportDatabaseJSON (backup transacional)', () => {
-    it('rejeita payload inválido antes de tocar no banco', () => {
-      const result = localDbService.importDatabaseJSON({ version: 5, exercises: [] });
-      expect(result.success).toBe(false);
-      expect(mockedDb.withTransactionSync).not.toHaveBeenCalled();
-    });
-
-    it('restaura backup válido em transação única e sincroniza catálogo padrão', () => {
-      const result = localDbService.importDatabaseJSON({
-        version: 4,
-        exportedAt: '2026-12-10T10:00:00.000Z',
-        exercises: [{ id: 1, name: 'Supino Reto', category: 'Peito' }],
-        routines: [{ id: 10, name: 'Push A', description: '' }],
-        routine_exercises: [
+  describe('Backup e Restauração (Item 1.2 + Rollback real)', () => {
+    it('executa round-trip completo de exportação e importação preservando rotinas, sessões, séries e peso corporal', () => {
+      const bench = localDbService.getExercises()[0];
+      const routineId = localDbService.createRoutine('Push Day', 'Peito e Tríceps');
+      localDbService.addExerciseToRoutine(routineId, bench.id, 3, '10', 60);
+      localDbService.saveWorkoutSession(
+        routineId,
+        'Push Day',
+        '2026-12-10T10:00:00.000Z',
+        '2026-12-10T10:45:00.000Z',
+        [
           {
-            id: 100,
-            routine_id: 10,
-            exercise_id: 1,
-            target_sets: 3,
-            target_reps: '10',
-            rest_time_seconds: 60,
-            order_index: 1,
-          },
-        ],
-        workout_sessions: [
-          {
-            id: 50,
-            routine_id: 10,
-            routine_name: 'Push A',
-            start_time: '2026-12-10T10:00:00.000Z',
-            end_time: '2026-12-10T10:45:00.000Z',
-          },
-        ],
-        exercise_logs: [
-          {
-            id: 500,
-            session_id: 50,
-            exercise_id: 1,
-            exercise_name: 'Supino Reto',
+            exercise_id: bench.id,
+            exercise_name: bench.name,
             set_number: 1,
             reps_completed: 10,
-            weight_kg: 80,
+            weight_kg: 85,
             set_type: 'normal',
           },
-        ],
-      });
+        ]
+      );
+      localDbService.addBodyWeightLog(78.2, '2026-12-10T08:00:00.000Z', 'Manhã');
 
-      expect(result).toEqual({ success: true });
-      expect(mockedDb.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = OFF;');
-      expect(mockedDb.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON;');
-      expect(mockedDb.withTransactionSync).toHaveBeenCalledTimes(1);
+      const exported = localDbService.exportDatabaseJSON();
+      expect(exported.version).toBe(MAX_SUPPORTED_BACKUP_VERSION);
+
+      // Limpa o banco atual
+      localDbService.resetDatabaseData();
+      expect(localDbService.getRoutines()).toHaveLength(0);
+      expect(localDbService.getWorkoutSessions()).toHaveLength(0);
+      expect(localDbService.getBodyWeightLogs()).toHaveLength(0);
+
+      // Restaura o backup exportado
+      const importResult = localDbService.importDatabaseJSON(exported);
+      expect(importResult).toEqual({ success: true });
+
+      expect(localDbService.getRoutines()).toHaveLength(1);
+      expect(localDbService.getWorkoutSessions()).toHaveLength(1);
+      expect(localDbService.getWorkoutSessions()[0].logs[0].weight_kg).toBe(85);
+      expect(localDbService.getBodyWeightLogs()).toHaveLength(1);
     });
 
-    it('reabilita foreign_keys e retorna erro amigável se a transação falhar', () => {
-      const consoleErrorSpy = jest
-        .spyOn(console, 'error')
-        .mockImplementation(() => {});
-
-      mockedDb.withTransactionSync.mockImplementationOnce(() => {
-        throw new Error('SQLITE_CONSTRAINT');
-      });
-
-      const result = localDbService.importDatabaseJSON({
-        version: 5,
+    it('aceita backups das versões 1 a 4 e rejeita versão maior que a suportada', () => {
+      const baseV1 = {
+        version: 1,
         exportedAt: '2026-12-10T10:00:00.000Z',
-        exercises: [{ id: 1, name: 'Supino', category: 'Peito' }],
+        exercises: [{ id: 1, name: 'Supino Reto', category: 'Peito' }],
         routines: [],
         routine_exercises: [],
         workout_sessions: [],
         exercise_logs: [],
-      });
+      };
 
+      for (const v of [1, 2, 3, 4]) {
+        const res = localDbService.importDatabaseJSON({ ...baseV1, version: v });
+        expect(res.success).toBe(true);
+      }
+
+      const futureRes = localDbService.importDatabaseJSON({
+        ...baseV1,
+        version: MAX_SUPPORTED_BACKUP_VERSION + 1,
+      });
+      expect(futureRes).toEqual({
+        success: false,
+        error: 'Este backup foi criado por uma versão mais nova do app',
+      });
+    });
+
+    it('rejeita registros órfãos e valores fora de faixa antes de alterar o banco', () => {
+      const initialCount = localDbService.getExercises().length;
+
+      const orphanBackup = {
+        version: 4,
+        exportedAt: '2026-12-10T10:00:00.000Z',
+        exercises: [{ id: 1, name: 'Supino', category: 'Peito' }],
+        routines: [{ id: 10, name: 'Push' }],
+        routine_exercises: [{ id: 1, routine_id: 10, exercise_id: 9999 }],
+        workout_sessions: [],
+        exercise_logs: [],
+      };
+
+      expect(localDbService.importDatabaseJSON(orphanBackup).success).toBe(false);
+      expect(localDbService.getExercises().length).toBe(initialCount);
+
+      expect(
+        validateBackupPayload({
+          version: 4,
+          exportedAt: '2026-12-10T10:00:00.000Z',
+          exercises: [{ id: 1, name: 'Supino', category: 'Peito' }],
+          routines: [],
+          routine_exercises: [],
+          workout_sessions: [
+            {
+              id: 1,
+              routine_id: null,
+              start_time: '2026-12-10T10:00:00.000Z',
+              end_time: '2026-12-10T10:30:00.000Z',
+            },
+          ],
+          exercise_logs: [
+            {
+              id: 1,
+              session_id: 1,
+              exercise_id: 1,
+              set_number: 1,
+              reps_completed: 10,
+              weight_kg: -10,
+            },
+          ],
+        }).valid
+      ).toBe(false);
+    });
+
+    it('executa rollback real e preserva o banco intacto se ocorrer falha no meio da importação', () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const existingEx = localDbService.getExercises()[0];
+      const existingRoutineId = localDbService.createRoutine('Rotina Original', 'Intacta');
+      localDbService.addExerciseToRoutine(existingRoutineId, existingEx.id, 3, '12', 60);
+
+      // Força falha SQL durante a inserção de exercise_logs dentro da transação de importação
+      db.execSync(`
+        CREATE TRIGGER fail_on_log_insert
+        BEFORE INSERT ON exercise_logs
+        BEGIN
+          SELECT RAISE(ABORT, 'Erro simulado no meio da importação');
+        END;
+      `);
+
+      const backupToImport = {
+        version: 5,
+        exportedAt: '2026-12-10T10:00:00.000Z',
+        exercises: [{ id: 1, name: 'Novo Exercício', category: 'Peito' }],
+        routines: [{ id: 20, name: 'Rotina do Backup', description: '' }],
+        routine_exercises: [],
+        workout_sessions: [
+          {
+            id: 30,
+            routine_id: 20,
+            routine_name: 'Rotina do Backup',
+            start_time: '2026-12-10T10:00:00.000Z',
+            end_time: '2026-12-10T10:40:00.000Z',
+          },
+        ],
+        exercise_logs: [
+          {
+            id: 40,
+            session_id: 30,
+            exercise_id: 1,
+            exercise_name: 'Novo Exercício',
+            set_number: 1,
+            reps_completed: 10,
+            weight_kg: 60,
+          },
+        ],
+      };
+
+      const result = localDbService.importDatabaseJSON(backupToImport);
       expect(result.success).toBe(false);
-      expect(result.error).toContain('preservados');
-      expect(mockedDb.execSync).toHaveBeenLastCalledWith('PRAGMA foreign_keys = ON;');
+
+      // Banco deve permanecer exatamente como estava antes da tentativa de importação
+      const routinesAfter = localDbService.getRoutines();
+      expect(routinesAfter).toHaveLength(1);
+      expect(routinesAfter[0].name).toBe('Rotina Original');
+      expect(localDbService.getWorkoutSessions()).toHaveLength(0);
 
       consoleErrorSpy.mockRestore();
     });
 
-    it('exporta todas as tabelas no formato v5', () => {
-      mockedDb.getAllSync.mockReturnValue([]);
+    it('grava o arquivo de backup de segurança pré-restauração e propaga erro caso a escrita falhe', async () => {
+      const mockWrite = jest.fn<BackupFileWriter['writeAsStringAsync']>(async () => undefined);
+      const mockFs: BackupFileWriter = {
+        documentDirectory: 'file:///mock-docs/',
+        EncodingType: {
+          UTF8: 'utf8' as BackupFileWriter['EncodingType']['UTF8'],
+          Base64: EncodingType.Base64,
+        },
+        writeAsStringAsync: mockWrite,
+      };
 
-      const exported = localDbService.exportDatabaseJSON();
-      expect(exported.version).toBe(5);
-      expect(Array.isArray(exported.exercises)).toBe(true);
-      expect(Array.isArray(exported.body_weight_logs)).toBe(true);
+      const savedUri = await createPreRestoreSafetyBackup(mockFs);
+      expect(savedUri).toContain('file:///mock-docs/gymtracker_pre_restore_');
+      expect(savedUri.endsWith('.json')).toBe(true);
+      expect(mockWrite).toHaveBeenCalledTimes(1);
+
+      mockWrite.mockRejectedValueOnce(new Error('Disk full'));
+      await expect(createPreRestoreSafetyBackup(mockFs)).rejects.toThrow('Disk full');
+
+      await expect(
+        createPreRestoreSafetyBackup({ ...mockFs, documentDirectory: null })
+      ).rejects.toThrow('Diretório de documentos indisponível no dispositivo.');
     });
   });
 
-  describe('updateExercise e proteção contra sync do catálogo', () => {
-    it('marca user_modified = 1 ao editar exercício', () => {
-      const ok = localDbService.updateExercise(7, 'Supino Custom', 'Peito', 'Halteres');
-      expect(ok).toBe(true);
-      expect(mockedDb.runSync).toHaveBeenCalledWith(
-        'UPDATE exercises SET name = ?, category = ?, equipment = ?, user_modified = 1 WHERE id = ?;',
-        ['Supino Custom', 'Peito', 'Halteres', 7]
-      );
-    });
-  });
+  describe('Rascunho ativo e atomicidade de saveWorkoutSession', () => {
+    it('salva, lê e limpa o rascunho ativo', () => {
+      expect(localDbService.getActiveWorkoutDraft()).toBeNull();
 
-  describe('saveWorkoutSession e rascunho ativo', () => {
-    it('recusa salvar sessão vazia', () => {
-      expect(() =>
-        localDbService.saveWorkoutSession(
-          1,
-          'Push',
-          '2026-12-10T10:00:00.000Z',
-          '2026-12-10T10:40:00.000Z',
-          []
-        )
-      ).toThrow();
+      localDbService.saveActiveWorkoutDraft({
+        routineId: 3,
+        routineName: 'Pull Day',
+        startedAtMs: 1700000000000,
+        draftJson: '{"sets":[]}',
+      });
+
+      const draft = localDbService.getActiveWorkoutDraft();
+      expect(draft).not.toBeNull();
+      expect(draft?.routineName).toBe('Pull Day');
+      expect(draft?.draftJson).toBe('{"sets":[]}');
+
+      localDbService.clearActiveWorkoutDraft();
+      expect(localDbService.getActiveWorkoutDraft()).toBeNull();
     });
 
-    it('grava sessão, normaliza set_type e limpa active_workout_draft na mesma transação', () => {
-      mockedDb.runSync.mockReturnValueOnce({ lastInsertRowId: 42, changes: 1 });
+    it('salva sessão, normaliza set_type inválido e limpa o rascunho na mesma transação', () => {
+      const bench = localDbService.getExercises()[0];
+      const routineId = localDbService.createRoutine('Push', '');
+
+      localDbService.saveActiveWorkoutDraft({
+        routineId,
+        routineName: 'Push',
+        startedAtMs: Date.now() - 60000,
+        draftJson: '{"inProgress":true}',
+      });
 
       localDbService.saveWorkoutSession(
-        1,
+        routineId,
         'Push',
         '2026-12-10T10:00:00.000Z',
         '2026-12-10T10:40:00.000Z',
         [
           {
-            exercise_id: 5,
-            exercise_name: 'Supino',
+            exercise_id: bench.id,
+            exercise_name: bench.name,
             set_number: 1,
             reps_completed: 10,
             weight_kg: 80,
-            set_type: 'invalid' as any,
+            set_type: 'invalid' as unknown as SetType,
           },
         ]
       );
 
-      expect(mockedDb.withTransactionSync).toHaveBeenCalledTimes(1);
-      expect(mockedDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO exercise_logs'),
-        [42, 5, 'Supino', 1, 10, 80, 'normal']
+      expect(localDbService.getActiveWorkoutDraft()).toBeNull();
+      const sessions = localDbService.getWorkoutSessions();
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].logs[0].set_type).toBe('normal');
+    });
+
+    it('faz rollback total se ocorrer falha ao inserir a 3ª série (não grava sessão nem séries anteriores)', () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const bench = localDbService.getExercises()[0];
+      const routineId = localDbService.createRoutine('Push', '');
+
+      localDbService.saveActiveWorkoutDraft({
+        routineId,
+        routineName: 'Push',
+        startedAtMs: Date.now() - 60000,
+        draftJson: '{"sets":3}',
+      });
+
+      // Trigger que aborta exatamente na 3ª série
+      db.execSync(`
+        CREATE TRIGGER abort_third_set
+        BEFORE INSERT ON exercise_logs
+        WHEN NEW.set_number = 3
+        BEGIN
+          SELECT RAISE(ABORT, 'Falha na 3a série');
+        END;
+      `);
+
+      expect(() =>
+        localDbService.saveWorkoutSession(
+          routineId,
+          'Push',
+          '2026-12-10T10:00:00.000Z',
+          '2026-12-10T10:40:00.000Z',
+          [
+            {
+              exercise_id: bench.id,
+              exercise_name: bench.name,
+              set_number: 1,
+              reps_completed: 10,
+              weight_kg: 80,
+            },
+            {
+              exercise_id: bench.id,
+              exercise_name: bench.name,
+              set_number: 2,
+              reps_completed: 9,
+              weight_kg: 80,
+            },
+            {
+              exercise_id: bench.id,
+              exercise_name: bench.name,
+              set_number: 3,
+              reps_completed: 8,
+              weight_kg: 80,
+            },
+          ]
+        )
+      ).toThrow();
+
+      // Nenhuma sessão nem série parcial foi gravada, e o rascunho segue salvo
+      expect(localDbService.getWorkoutSessions()).toHaveLength(0);
+      const orphanLogs = db.getFirstSync<{ count: number }>(
+        'SELECT COUNT(*) as count FROM exercise_logs;'
       );
-      expect(mockedDb.runSync).toHaveBeenCalledWith(
-        'DELETE FROM active_workout_draft WHERE id = 1;'
-      );
+      expect(orphanLogs?.count).toBe(0);
+      expect(localDbService.getActiveWorkoutDraft()).not.toBeNull();
+
+      consoleErrorSpy.mockRestore();
     });
   });
 });

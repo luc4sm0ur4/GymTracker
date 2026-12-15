@@ -145,15 +145,9 @@ export function MuscleGroupIcon({ category, size = 46 }: MuscleGroupIconProps) {
           <Svg width={size * 0.82} height={size * 0.82} viewBox="0 0 64 64">
             {/* Ombro e Braço */}
             <Circle cx="24" cy="16" r="7" fill={BODY_BASE} />
-            <Path
-              d="M19 20 L29 19 L34 36 L23 38 Z"
-              fill={BODY_BASE}
-            />
+            <Path d="M19 20 L29 19 L34 36 L23 38 Z" fill={BODY_BASE} />
             {/* Antebraço e Punho */}
-            <Path
-              d="M24 37 L34 36 L47 26 L51 30 L35 45 L25 43 Z"
-              fill={BODY_BASE}
-            />
+            <Path d="M24 37 L34 36 L47 26 L51 30 L35 45 L25 43 Z" fill={BODY_BASE} />
             <Circle cx="50" cy="27" r="3.5" fill={BODY_BASE} />
 
             {/* Bíceps */}
@@ -284,9 +278,7 @@ export function MuscleGroupIcon({ category, size = 46 }: MuscleGroupIconProps) {
   };
 
   return (
-    <View style={[styles.container, { width: size, height: size }]}>
-      {renderAnatomy()}
-    </View>
+    <View style={[styles.container, { width: size, height: size }]}>{renderAnatomy()}</View>
   );
 }
 

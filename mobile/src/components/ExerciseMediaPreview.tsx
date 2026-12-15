@@ -1,10 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  Animated,
-  Easing,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Svg, { Circle, Path, Rect, Line, Ellipse } from 'react-native-svg';
 import { MuscleGroupIcon } from './MuscleGroupIcon';
@@ -26,7 +21,7 @@ const FIGURE_DARK = '#475569';
 const MACHINE_GRAY = '#94A3B8';
 
 function BiomechanicalLoop({ category, size }: { category: string; size: number }) {
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -55,9 +50,20 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
 
   if (['Peito', 'Ombros', 'Tríceps'].includes(category)) {
     return (
-      <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+      <View
+        style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}
+      >
         <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
-          <Rect x="14" y="18" width="12" height="44" rx="2" fill="#E2E8F0" stroke={MACHINE_GRAY} strokeWidth="1.5" />
+          <Rect
+            x="14"
+            y="18"
+            width="12"
+            height="44"
+            rx="2"
+            fill="#E2E8F0"
+            stroke={MACHINE_GRAY}
+            strokeWidth="1.5"
+          />
           <Rect x="28" y="28" width="6" height="24" rx="2" fill={FIGURE_DARK} />
           <Rect x="32" y="48" width="20" height="5" rx="2" fill={FIGURE_DARK} />
           <Path d="M48 50 L54 68 H49 L44 53 Z" fill={FIGURE_BODY} />
@@ -67,7 +73,9 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
             <Path d="M37 29 C41 29 44 31 44 35 C41 36 37 35 37 32 Z" fill={MUSCLE_ACTIVE} />
           )}
           {category === 'Ombros' && <Circle cx="38" cy="29" r="4.2" fill={MUSCLE_ACTIVE} />}
-          {category === 'Tríceps' && <Rect x="36" y="31" width="4" height="9" rx="2" fill={MUSCLE_ACTIVE} />}
+          {category === 'Tríceps' && (
+            <Rect x="36" y="31" width="4" height="9" rx="2" fill={MUSCLE_ACTIVE} />
+          )}
         </Svg>
         <Animated.View
           style={[
@@ -76,8 +84,24 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
           ]}
         >
           <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
-            <Line x1="38" y1="30" x2="56" y2="33" stroke={FIGURE_DARK} strokeWidth="4" strokeLinecap="round" />
-            <Line x1="54" y1="25" x2="58" y2="41" stroke={MACHINE_GRAY} strokeWidth="2.5" strokeLinecap="round" />
+            <Line
+              x1="38"
+              y1="30"
+              x2="56"
+              y2="33"
+              stroke={FIGURE_DARK}
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+            <Line
+              x1="54"
+              y1="25"
+              x2="58"
+              y2="41"
+              stroke={MACHINE_GRAY}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
           </Svg>
         </Animated.View>
       </View>
@@ -86,9 +110,20 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
 
   if (['Costas', 'Bíceps', 'Antebraços', 'Trapézio'].includes(category)) {
     return (
-      <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+      <View
+        style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}
+      >
         <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
-          <Rect x="16" y="12" width="6" height="56" rx="2" fill="#E2E8F0" stroke={MACHINE_GRAY} strokeWidth="1.2" />
+          <Rect
+            x="16"
+            y="12"
+            width="6"
+            height="56"
+            rx="2"
+            fill="#E2E8F0"
+            stroke={MACHINE_GRAY}
+            strokeWidth="1.2"
+          />
           <Line x1="19" y1="14" x2="44" y2="14" stroke={MACHINE_GRAY} strokeWidth="2.5" />
           <Rect x="36" y="52" width="18" height="5" rx="2" fill={FIGURE_DARK} />
           <Path d="M50 54 L54 68 H49 L46 56 Z" fill={FIGURE_BODY} />
@@ -109,9 +144,33 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
         >
           <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
             <Line x1="44" y1="14" x2="44" y2="23" stroke={MACHINE_GRAY} strokeWidth="1.5" />
-            <Line x1="36" y1="23" x2="52" y2="23" stroke={FIGURE_DARK} strokeWidth="3" strokeLinecap="round" />
-            <Line x1="42" y1="33" x2="37" y2="23" stroke={FIGURE_DARK} strokeWidth="3.5" strokeLinecap="round" />
-            <Line x1="46" y1="33" x2="51" y2="23" stroke={FIGURE_DARK} strokeWidth="3.5" strokeLinecap="round" />
+            <Line
+              x1="36"
+              y1="23"
+              x2="52"
+              y2="23"
+              stroke={FIGURE_DARK}
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <Line
+              x1="42"
+              y1="33"
+              x2="37"
+              y2="23"
+              stroke={FIGURE_DARK}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <Line
+              x1="46"
+              y1="33"
+              x2="51"
+              y2="23"
+              stroke={FIGURE_DARK}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
           </Svg>
         </Animated.View>
       </View>
@@ -124,9 +183,19 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
     )
   ) {
     return (
-      <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+      <View
+        style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}
+      >
         <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
-          <Line x1="20" y1="68" x2="60" y2="68" stroke={MACHINE_GRAY} strokeWidth="2" strokeLinecap="round" />
+          <Line
+            x1="20"
+            y1="68"
+            x2="60"
+            y2="68"
+            stroke={MACHINE_GRAY}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
           <Path d="M38 48 L41 67 H35 L33 48 Z" fill={FIGURE_BODY} />
           {category === 'Panturrilhas' && (
             <Ellipse cx="36" cy="57" rx="2.8" ry="6" fill={MUSCLE_ACTIVE} />
@@ -141,11 +210,21 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
           <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
             <Circle cx="42" cy="17" r="4.8" fill={FIGURE_BODY} />
             <Path d="M36 23 L45 24 L42 42 L33 40 Z" fill={FIGURE_BODY} />
-            <Line x1="25" y1="24" x2="53" y2="24" stroke={FIGURE_DARK} strokeWidth="3" strokeLinecap="round" />
+            <Line
+              x1="25"
+              y1="24"
+              x2="53"
+              y2="24"
+              stroke={FIGURE_DARK}
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
             <Circle cx="25" cy="24" r="4" fill={MACHINE_GRAY} />
             <Circle cx="53" cy="24" r="4" fill={MACHINE_GRAY} />
             <Path d="M33 39 L44 41 L42 51 L31 48 Z" fill={FIGURE_BODY} />
-            {(category === 'Quadríceps' || category === 'Adutores' || category === 'Abdutores') && (
+            {(category === 'Quadríceps' ||
+              category === 'Adutores' ||
+              category === 'Abdutores') && (
               <Path d="M38 40 L44 41 L42 50 L37 49 Z" fill={MUSCLE_ACTIVE} />
             )}
             {(category === 'Glúteos' || category === 'Posteriores') && (
@@ -158,10 +237,20 @@ function BiomechanicalLoop({ category, size }: { category: string; size: number 
   }
 
   return (
-    <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+    <View
+      style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}
+    >
       <Animated.View style={{ transform: [{ scale: scaleActive }] }}>
         <Svg width={size * 0.88} height={size * 0.88} viewBox="0 0 80 80">
-          <Line x1="16" y1="62" x2="64" y2="62" stroke={MACHINE_GRAY} strokeWidth="2" strokeLinecap="round" />
+          <Line
+            x1="16"
+            y1="62"
+            x2="64"
+            y2="62"
+            stroke={MACHINE_GRAY}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
           <Circle cx="24" cy="44" r="5" fill={FIGURE_BODY} />
           <Path d="M29 45 L50 47 L58 58 H52 L46 51 L29 50 Z" fill={FIGURE_BODY} />
           <Rect x="33" y="45" width="14" height="5.5" rx="2.5" fill={MUSCLE_ACTIVE} />

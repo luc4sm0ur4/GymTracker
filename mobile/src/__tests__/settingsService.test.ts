@@ -1,24 +1,18 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  openMemoryDatabaseSync,
+  resetAllMemoryDatabases,
+} from './helpers/sqliteMemoryAdapter';
 import { db } from '../database/db';
 import { settingsService, DEFAULT_SETTINGS } from '../services/settingsService';
 
-jest.mock('../database/db', () => ({
-  db: {
-    execSync: jest.fn(),
-    runSync: jest.fn(),
-    getFirstSync: jest.fn(),
-  },
+jest.mock('expo-sqlite', () => ({
+  openDatabaseSync: (name: string) => openMemoryDatabaseSync(name),
 }));
 
-const mockedDb = db as unknown as {
-  execSync: jest.Mock;
-  runSync: jest.Mock;
-  getFirstSync: jest.Mock;
-};
-
-describe('settingsService', () => {
+describe('settingsService (SQLite real + regras de 1RM e unidades)', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    resetAllMemoryDatabases();
     settingsService.invalidateCache();
   });
 
@@ -43,12 +37,21 @@ describe('settingsService', () => {
     });
   });
 
-  describe('calculateEstimated1RM', () => {
-    it('retorna 0 para carga inválida e o próprio peso para 1 repetição', () => {
-      expect(settingsService.calculateEstimated1RM(0, 10, 'epley')).toBe(0);
-      expect(settingsService.calculateEstimated1RM(-20, 5, 'epley')).toBe(0);
-      expect(settingsService.calculateEstimated1RM(100, 1, 'epley')).toBe(100);
-      expect(settingsService.calculateEstimated1RM(100, 0, 'brzycki')).toBe(100);
+  describe('calculateEstimated1RM e casos de borda', () => {
+    it('retorna 0 para carga zero, negativa ou NaN em qualquer fórmula', () => {
+      for (const formula of ['epley', 'brzycki', 'lander'] as const) {
+        expect(settingsService.calculateEstimated1RM(0, 10, formula)).toBe(0);
+        expect(settingsService.calculateEstimated1RM(-25, 8, formula)).toBe(0);
+        expect(settingsService.calculateEstimated1RM(Number.NaN, 8, formula)).toBe(0);
+      }
+    });
+
+    it('retorna a própria carga quando reps <= 1 (incluindo reps = 0 e negativas)', () => {
+      for (const formula of ['epley', 'brzycki', 'lander'] as const) {
+        expect(settingsService.calculateEstimated1RM(100, 0, formula)).toBe(100);
+        expect(settingsService.calculateEstimated1RM(100, 1, formula)).toBe(100);
+        expect(settingsService.calculateEstimated1RM(100, -4, formula)).toBe(100);
+      }
     });
 
     it('calcula 1RM pelas fórmulas Epley, Brzycki e Lander', () => {
@@ -57,9 +60,21 @@ describe('settingsService', () => {
       expect(settingsService.calculateEstimated1RM(100, 10, 'lander')).toBe(134.1);
     });
 
-    it('limita repetições extremas para evitar divisão por zero em Brzycki e Lander', () => {
-      expect(settingsService.calculateEstimated1RM(100, 40, 'brzycki')).toBe(3600);
-      expect(Number.isFinite(settingsService.calculateEstimated1RM(100, 40, 'lander'))).toBe(true);
+    it('protege Brzycki e Lander contra divisão por zero ou denominador negativo em repetições altas (>= 37)', () => {
+      // Brzycki: reps = 37 seria (37 - 37) = 0; teto em 36 -> 100 * 36 / 1 = 3600
+      expect(settingsService.calculateEstimated1RM(100, 36, 'brzycki')).toBe(3600);
+      expect(settingsService.calculateEstimated1RM(100, 37, 'brzycki')).toBe(3600);
+      expect(settingsService.calculateEstimated1RM(100, 60, 'brzycki')).toBe(3600);
+
+      // Lander: reps >= 38 faria (101.3 - 2.67123 * reps) <= 0; teto em 37 mantém resultado finito e positivo
+      const lander37 = settingsService.calculateEstimated1RM(100, 37, 'lander');
+      const lander38 = settingsService.calculateEstimated1RM(100, 38, 'lander');
+      const lander60 = settingsService.calculateEstimated1RM(100, 60, 'lander');
+
+      expect(Number.isFinite(lander37)).toBe(true);
+      expect(lander37).toBeGreaterThan(0);
+      expect(lander38).toBe(lander37);
+      expect(lander60).toBe(lander37);
     });
 
     it('retorna os rótulos legíveis das fórmulas', () => {
@@ -69,57 +84,45 @@ describe('settingsService', () => {
     });
   });
 
-  describe('persistência e cache no SQLite', () => {
-    it('lê configurações do banco, converte tipos booleanos/enums e reutiliza cache', () => {
-      mockedDb.getFirstSync.mockReturnValueOnce({
-        athlete_name: 'Lucas',
-        weekly_goal: 5,
-        default_rest_seconds: 90,
-        auto_start_rest_timer: 0,
-        sound_alert_enabled: 1,
-        vibration_alert_enabled: 0,
-        weight_unit: 'lb',
-        one_rm_formula: 'brzycki',
-        language: 'pt-BR',
-      });
+  describe('persistência real no SQLite', () => {
+    it('cria configurações padrão no primeiro acesso e persiste atualizações', () => {
+      const initial = settingsService.getSettings();
+      expect(initial).toEqual(DEFAULT_SETTINGS);
 
-      const firstRead = settingsService.getSettings();
-      expect(firstRead).toEqual({
+      const updated = settingsService.updateSettings({
         athleteName: 'Lucas',
         weeklyGoal: 5,
         defaultRestSeconds: 90,
         autoStartRestTimer: false,
-        soundAlertEnabled: true,
-        vibrationAlertEnabled: false,
         weightUnit: 'lb',
-        oneRmFormula: 'brzycki',
-        language: 'pt-BR',
+        oneRmFormula: 'lander',
       });
 
-      // Segunda leitura deve vir da memória sem consultar o SQLite novamente
-      const secondRead = settingsService.getSettings();
-      expect(secondRead).toEqual(firstRead);
-      expect(mockedDb.getFirstSync).toHaveBeenCalledTimes(1);
-    });
-
-    it('atualiza uma configuração isolada e persiste via UPDATE', () => {
-      mockedDb.getFirstSync.mockReturnValueOnce(null);
-
-      const updated = settingsService.updateSetting('weightUnit', 'lb');
+      expect(updated.athleteName).toBe('Lucas');
       expect(updated.weightUnit).toBe('lb');
-      expect(updated.athleteName).toBe(DEFAULT_SETTINGS.athleteName);
-      expect(mockedDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('UPDATE user_settings SET'),
-        expect.arrayContaining(['lb'])
+
+      // Invalida o cache em memória para confirmar que veio gravado no SQLite
+      settingsService.invalidateCache();
+      const reloaded = settingsService.getSettings();
+      expect(reloaded).toEqual(updated);
+
+      const rawRow = db.getFirstSync<{ weight_unit: string; one_rm_formula: string }>(
+        'SELECT weight_unit, one_rm_formula FROM user_settings WHERE id = 1;'
       );
+      expect(rawRow).toEqual({ weight_unit: 'lb', one_rm_formula: 'lander' });
     });
 
-    it('restaura valores padrão ao chamar resetSettings', () => {
-      mockedDb.getFirstSync.mockReturnValueOnce(null);
-      settingsService.updateSettings({ athleteName: 'Teste', weeklyGoal: 6, weightUnit: 'lb' });
-
+    it('restaura valores padrão no SQLite ao chamar resetSettings', () => {
+      settingsService.updateSettings({
+        athleteName: 'Teste',
+        weeklyGoal: 6,
+        weightUnit: 'lb',
+      });
       const reset = settingsService.resetSettings();
       expect(reset).toEqual(DEFAULT_SETTINGS);
+
+      settingsService.invalidateCache();
+      expect(settingsService.getSettings()).toEqual(DEFAULT_SETTINGS);
     });
   });
 });

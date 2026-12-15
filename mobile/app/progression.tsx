@@ -1,5 +1,14 @@
 import { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView, Modal, TextInput } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  ScrollView,
+  Modal,
+  TextInput,
+} from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService, Exercise, ProgressionLog } from '../src/services/localDbService';
@@ -44,7 +53,7 @@ export default function ProgressionScreen() {
         const data = localDbService.getExercises();
         setExercises([ALL_EXERCISES_ITEM, ...data]);
       } catch (err) {
-        console.error("Erro ao carregar exercícios:", err);
+        console.error('Erro ao carregar exercícios:', err);
       } finally {
         setLoading(false);
       }
@@ -79,8 +88,7 @@ export default function ProgressionScreen() {
     const filtered = exercises.filter((ex) => {
       if (ex.id === 0) return true;
       return (
-        ex.name.toLowerCase().includes(query) ||
-        ex.category.toLowerCase().includes(query)
+        ex.name.toLowerCase().includes(query) || ex.category.toLowerCase().includes(query)
       );
     });
 
@@ -100,8 +108,7 @@ export default function ProgressionScreen() {
       if (ex.id === 0) return;
 
       const matchesQuery =
-        ex.name.toLowerCase().includes(query) ||
-        ex.category.toLowerCase().includes(query);
+        ex.name.toLowerCase().includes(query) || ex.category.toLowerCase().includes(query);
 
       if (matchesQuery) {
         if (!map[ex.category]) {
@@ -168,14 +175,20 @@ export default function ProgressionScreen() {
 
   // KPIs
   const stats = useMemo(() => {
-    const maxWeight = filteredLogs.reduce((max, log) => (log.weight_kg > max ? log.weight_kg : max), 0);
+    const maxWeight = filteredLogs.reduce(
+      (max, log) => (log.weight_kg > max ? log.weight_kg : max),
+      0
+    );
 
     const max1RM = filteredLogs.reduce((max, log) => {
       const epley = Math.round(log.weight_kg * (1 + log.reps_completed / 30));
       return epley > max ? epley : max;
     }, 0);
 
-    const totalVolume = filteredLogs.reduce((sum, log) => sum + (log.weight_kg * log.reps_completed), 0);
+    const totalVolume = filteredLogs.reduce(
+      (sum, log) => sum + log.weight_kg * log.reps_completed,
+      0
+    );
     const totalSets = filteredLogs.length;
     const totalSessions = groupedSessions.length;
 
@@ -184,7 +197,11 @@ export default function ProgressionScreen() {
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
-    return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
   };
 
   const formatVolume = (kg: number) => {
@@ -239,7 +256,8 @@ export default function ProgressionScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.filterTriggerLabel}>EXERCÍCIO SELECIONADO</Text>
               <Text style={styles.filterTriggerValue} numberOfLines={1}>
-                {selectedExerciseObj.name} {selectedExerciseObj.id !== 0 ? `(${selectedExerciseObj.category})` : ''}
+                {selectedExerciseObj.name}{' '}
+                {selectedExerciseObj.id !== 0 ? `(${selectedExerciseObj.category})` : ''}
               </Text>
             </View>
           </View>
@@ -256,9 +274,13 @@ export default function ProgressionScreen() {
             <View style={styles.kpiCard}>
               <View style={styles.kpiHeader}>
                 <Ionicons name="trophy-outline" size={18} color="#FFD700" />
-                <Text style={styles.kpiLabel}>{isAllMode ? "MAIOR CARGA GERAL" : "CARGA MÁXIMA"}</Text>
+                <Text style={styles.kpiLabel}>
+                  {isAllMode ? 'MAIOR CARGA GERAL' : 'CARGA MÁXIMA'}
+                </Text>
               </View>
-              <Text style={styles.kpiValue}>{stats.maxWeight} <Text style={styles.kpiUnit}>kg</Text></Text>
+              <Text style={styles.kpiValue}>
+                {stats.maxWeight} <Text style={styles.kpiUnit}>kg</Text>
+              </Text>
             </View>
 
             <View style={styles.kpiCard}>
@@ -266,7 +288,9 @@ export default function ProgressionScreen() {
                 <Ionicons name="flash-outline" size={18} color="#00ff00" />
                 <Text style={styles.kpiLabel}>1RM ESTIMADO</Text>
               </View>
-              <Text style={styles.kpiValue}>{stats.max1RM} <Text style={styles.kpiUnit}>kg</Text></Text>
+              <Text style={styles.kpiValue}>
+                {stats.max1RM} <Text style={styles.kpiUnit}>kg</Text>
+              </Text>
             </View>
 
             <View style={styles.kpiCard}>
@@ -282,18 +306,22 @@ export default function ProgressionScreen() {
                 <Ionicons name="repeat-outline" size={18} color="#A855F7" />
                 <Text style={styles.kpiLabel}>SÉRIES / TREINOS</Text>
               </View>
-              <Text style={styles.kpiValue}>{stats.totalSets} <Text style={styles.kpiUnit}>({stats.totalSessions}x)</Text></Text>
+              <Text style={styles.kpiValue}>
+                {stats.totalSets} <Text style={styles.kpiUnit}>({stats.totalSessions}x)</Text>
+              </Text>
             </View>
           </View>
 
           <Text style={styles.sectionTitle}>
-            {isAllMode ? "Histórico Geral Unificado" : "Histórico do Exercício"}
+            {isAllMode ? 'Histórico Geral Unificado' : 'Histórico do Exercício'}
           </Text>
 
           {groupedSessions.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="analytics-outline" size={48} color="#334155" />
-              <Text style={styles.emptyText}>Nenhum treino registrado para o período e exercício selecionados.</Text>
+              <Text style={styles.emptyText}>
+                Nenhum treino registrado para o período e exercício selecionados.
+              </Text>
             </View>
           ) : (
             groupedSessions.map((session, index) => {
@@ -305,20 +333,38 @@ export default function ProgressionScreen() {
                   <View style={styles.sessionHeader}>
                     <View>
                       <Text style={styles.sessionDate}>{formatDate(session.date)}</Text>
-                      <Text style={styles.sessionRoutine}>{session.routine_name || 'Treino Livre'}</Text>
+                      <Text style={styles.sessionRoutine}>
+                        {session.routine_name || 'Treino Livre'}
+                      </Text>
                     </View>
 
                     <View style={styles.sessionHeaderRight}>
                       {diff !== 0 && !isAllMode && (
-                        <View style={[styles.diffBadge, diff > 0 ? styles.diffUp : styles.diffDown]}>
-                          <Ionicons name={diff > 0 ? "trending-up" : "trending-down"} size={14} color={diff > 0 ? "#00ff00" : "#FF3B30"} />
-                          <Text style={[styles.diffText, { color: diff > 0 ? "#00ff00" : "#FF3B30" }]}>
+                        <View
+                          style={[
+                            styles.diffBadge,
+                            diff > 0 ? styles.diffUp : styles.diffDown,
+                          ]}
+                        >
+                          <Ionicons
+                            name={diff > 0 ? 'trending-up' : 'trending-down'}
+                            size={14}
+                            color={diff > 0 ? '#00ff00' : '#FF3B30'}
+                          />
+                          <Text
+                            style={[
+                              styles.diffText,
+                              { color: diff > 0 ? '#00ff00' : '#FF3B30' },
+                            ]}
+                          >
                             {diff > 0 ? `+${diff}kg` : `${diff}kg`}
                           </Text>
                         </View>
                       )}
                       <View style={styles.volumeBadge}>
-                        <Text style={styles.volumeBadgeText}>{formatVolume(session.sessionVolume)}</Text>
+                        <Text style={styles.volumeBadgeText}>
+                          {formatVolume(session.sessionVolume)}
+                        </Text>
                       </View>
                     </View>
                   </View>
@@ -338,7 +384,8 @@ export default function ProgressionScreen() {
 
                         <View style={styles.setDataGroup}>
                           <Text style={styles.setDataText}>
-                            <Text style={styles.weightHighlight}>{set.weight_kg} kg</Text> × {set.reps_completed} reps
+                            <Text style={styles.weightHighlight}>{set.weight_kg} kg</Text> ×{' '}
+                            {set.reps_completed} reps
                           </Text>
                           <Text style={styles.est1RMTag}>1RM ~{set1RM}kg</Text>
                         </View>
@@ -394,16 +441,29 @@ export default function ProgressionScreen() {
                   style={[styles.sortBtn, sortOrder === 'category' && styles.sortBtnActive]}
                   onPress={() => setSortOrder('category')}
                 >
-                  <Text style={[styles.sortBtnText, sortOrder === 'category' && styles.sortBtnTextActive]}>
+                  <Text
+                    style={[
+                      styles.sortBtnText,
+                      sortOrder === 'category' && styles.sortBtnTextActive,
+                    ]}
+                  >
                     Categorias
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.sortBtn, sortOrder === 'alphabetical' && styles.sortBtnActive]}
+                  style={[
+                    styles.sortBtn,
+                    sortOrder === 'alphabetical' && styles.sortBtnActive,
+                  ]}
                   onPress={() => setSortOrder('alphabetical')}
                 >
-                  <Text style={[styles.sortBtnText, sortOrder === 'alphabetical' && styles.sortBtnTextActive]}>
+                  <Text
+                    style={[
+                      styles.sortBtnText,
+                      sortOrder === 'alphabetical' && styles.sortBtnTextActive,
+                    ]}
+                  >
                     A-Z
                   </Text>
                 </TouchableOpacity>
@@ -421,12 +481,21 @@ export default function ProgressionScreen() {
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalItemName, selectedExerciseId === 0 && styles.modalItemNameActive]}>
+                  <Text
+                    style={[
+                      styles.modalItemName,
+                      selectedExerciseId === 0 && styles.modalItemNameActive,
+                    ]}
+                  >
                     Todos (Visão Geral)
                   </Text>
-                  <Text style={styles.modalItemCategory}>Métricas consolidadas de todos os treinos</Text>
+                  <Text style={styles.modalItemCategory}>
+                    Métricas consolidadas de todos os treinos
+                  </Text>
                 </View>
-                {selectedExerciseId === 0 && <Ionicons name="checkmark-circle" size={22} color="#00ff00" />}
+                {selectedExerciseId === 0 && (
+                  <Ionicons name="checkmark-circle" size={22} color="#00ff00" />
+                )}
               </TouchableOpacity>
 
               {sortOrder === 'category' ? (
@@ -434,7 +503,8 @@ export default function ProgressionScreen() {
                   <Text style={styles.modalEmptyText}>Nenhuma categoria encontrada.</Text>
                 ) : (
                   categoryKeys.map((cat) => {
-                    const isExpanded = expandedCategories.includes(cat) || searchQuery.length > 0;
+                    const isExpanded =
+                      expandedCategories.includes(cat) || searchQuery.length > 0;
                     const catExercises = exercisesByCategory[cat] || [];
 
                     return (
@@ -452,7 +522,7 @@ export default function ProgressionScreen() {
                             </View>
                           </View>
                           <Ionicons
-                            name={isExpanded ? "chevron-up" : "chevron-down"}
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'}
                             size={18}
                             color="#94A3B8"
                           />
@@ -465,16 +535,30 @@ export default function ProgressionScreen() {
                               return (
                                 <TouchableOpacity
                                   key={ex.id}
-                                  style={[styles.childExerciseItem, isSelected && styles.modalItemActive]}
+                                  style={[
+                                    styles.childExerciseItem,
+                                    isSelected && styles.modalItemActive,
+                                  ]}
                                   onPress={() => {
                                     setSelectedExerciseId(ex.id);
                                     setIsFilterModalOpen(false);
                                   }}
                                 >
-                                  <Text style={[styles.modalItemName, isSelected && styles.modalItemNameActive]}>
+                                  <Text
+                                    style={[
+                                      styles.modalItemName,
+                                      isSelected && styles.modalItemNameActive,
+                                    ]}
+                                  >
                                     {ex.name}
                                   </Text>
-                                  {isSelected && <Ionicons name="checkmark-circle" size={18} color="#00ff00" />}
+                                  {isSelected && (
+                                    <Ionicons
+                                      name="checkmark-circle"
+                                      size={18}
+                                      color="#00ff00"
+                                    />
+                                  )}
                                 </TouchableOpacity>
                               );
                             })}
@@ -499,12 +583,19 @@ export default function ProgressionScreen() {
                         }}
                       >
                         <View style={{ flex: 1 }}>
-                          <Text style={[styles.modalItemName, isSelected && styles.modalItemNameActive]}>
+                          <Text
+                            style={[
+                              styles.modalItemName,
+                              isSelected && styles.modalItemNameActive,
+                            ]}
+                          >
                             {item.name}
                           </Text>
                           <Text style={styles.modalItemCategory}>{item.category}</Text>
                         </View>
-                        {isSelected && <Ionicons name="checkmark-circle" size={22} color="#00ff00" />}
+                        {isSelected && (
+                          <Ionicons name="checkmark-circle" size={22} color="#00ff00" />
+                        )}
                       </TouchableOpacity>
                     );
                   })
@@ -519,76 +610,216 @@ export default function ProgressionScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0B0E14' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 56, paddingBottom: 14, backgroundColor: '#121824', borderBottomWidth: 1, borderColor: '#1E293B' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 14,
+    backgroundColor: '#121824',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
   closeBtn: { padding: 4 },
   headerTitleContainer: { alignItems: 'center' },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
   headerSubtitle: { fontSize: 11, color: '#00ff00', fontWeight: 'bold', letterSpacing: 1 },
 
-  periodBar: { flexDirection: 'row', backgroundColor: '#121824', paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
-  periodTab: { flex: 1, paddingVertical: 6, borderRadius: 8, backgroundColor: '#1E293B', alignItems: 'center' },
+  periodBar: {
+    flexDirection: 'row',
+    backgroundColor: '#121824',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  periodTab: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+  },
   periodTabActive: { backgroundColor: '#00ff00' },
   periodTabText: { color: '#94A3B8', fontSize: 12, fontWeight: 'bold' },
   periodTabTextActive: { color: '#000000' },
 
-  filterSection: { padding: 16, backgroundColor: '#0F172A', borderBottomWidth: 1, borderColor: '#1E293B' },
-  filterTriggerBtn: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#121824', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: '#1E293B' },
+  filterSection: {
+    padding: 16,
+    backgroundColor: '#0F172A',
+    borderBottomWidth: 1,
+    borderColor: '#1E293B',
+  },
+  filterTriggerBtn: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#121824',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
   filterTriggerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   filterIconBox: { backgroundColor: '#1E293B', padding: 8, borderRadius: 8 },
-  filterTriggerLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', letterSpacing: 0.5 },
-  filterTriggerValue: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold', marginTop: 2, marginRight: 10 },
+  filterTriggerLabel: {
+    color: '#64748B',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
+  },
+  filterTriggerValue: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginTop: 2,
+    marginRight: 10,
+  },
 
   contentContainer: { padding: 16, paddingBottom: 40 },
 
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 },
-  kpiCard: { width: '48.5%', backgroundColor: '#121824', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#1E293B' },
+  kpiCard: {
+    width: '48.5%',
+    backgroundColor: '#121824',
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
   kpiHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   kpiLabel: { color: '#64748B', fontSize: 10, fontWeight: 'bold', letterSpacing: 0.5 },
   kpiValue: { fontSize: 22, fontWeight: 'bold', color: '#FFFFFF' },
   kpiUnit: { fontSize: 14, color: '#94A3B8', fontWeight: 'normal' },
 
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF', marginBottom: 12 },
-  sessionCard: { backgroundColor: '#121824', borderRadius: 12, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#1E293B' },
-  sessionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sessionCard: {
+    backgroundColor: '#121824',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  sessionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   sessionDate: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' },
   sessionRoutine: { color: '#64748B', fontSize: 12, marginTop: 2 },
   sessionHeaderRight: { alignItems: 'flex-end', gap: 4 },
-  diffBadge: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 4 },
+  diffBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 4,
+  },
   diffUp: { backgroundColor: 'rgba(0, 255, 0, 0.1)' },
   diffDown: { backgroundColor: 'rgba(255, 59, 48, 0.1)' },
   diffText: { fontSize: 11, fontWeight: 'bold' },
-  volumeBadge: { backgroundColor: '#1E293B', paddingVertical: 2, paddingHorizontal: 8, borderRadius: 4 },
+  volumeBadge: {
+    backgroundColor: '#1E293B',
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 4,
+  },
   volumeBadgeText: { color: '#38BDF8', fontSize: 11, fontWeight: 'bold' },
 
   divider: { height: 1, backgroundColor: '#1E293B', marginVertical: 10 },
-  setRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 6 },
+  setRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 6,
+  },
   exerciseNameLabel: { color: '#00ff00', fontSize: 12, fontWeight: 'bold', marginBottom: 2 },
   setText: { color: '#64748B', fontSize: 12 },
   setDataGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   setDataText: { color: '#E2E8F0', fontSize: 13 },
   weightHighlight: { color: '#00ff00', fontWeight: 'bold' },
-  est1RMTag: { color: '#64748B', fontSize: 11, backgroundColor: '#0F172A', paddingVertical: 2, paddingHorizontal: 6, borderRadius: 4 },
+  est1RMTag: {
+    color: '#64748B',
+    fontSize: 11,
+    backgroundColor: '#0F172A',
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 4,
+  },
 
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyCard: { backgroundColor: '#121824', borderRadius: 12, padding: 30, alignItems: 'center', borderWidth: 1, borderColor: '#1E293B' },
+  emptyCard: {
+    backgroundColor: '#121824',
+    borderRadius: 12,
+    padding: 30,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
   emptyText: { color: '#64748B', textAlign: 'center', marginTop: 12, fontSize: 13 },
 
   // Estilos do Modal de Filtro
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
-  modalContainer: { backgroundColor: '#121824', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '80%', borderWidth: 1, borderColor: '#1E293B' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalContainer: {
+    backgroundColor: '#121824',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    maxHeight: '80%',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' },
-  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0F172A', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: '#1E293B', gap: 8, height: 44, marginBottom: 14 },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    gap: 8,
+    height: 44,
+    marginBottom: 14,
+  },
   searchInput: { flex: 1, color: '#FFFFFF', fontSize: 14 },
-  sortToggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  sortToggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
   sortLabel: { color: '#64748B', fontSize: 11, fontWeight: 'bold' },
   sortBtnGroup: { flexDirection: 'row', gap: 6 },
-  sortBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6, backgroundColor: '#1E293B' },
+  sortBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    backgroundColor: '#1E293B',
+  },
   sortBtnActive: { backgroundColor: '#00ff00' },
   sortBtnText: { color: '#94A3B8', fontSize: 11, fontWeight: 'bold' },
   sortBtnTextActive: { color: '#000000' },
   modalListContent: { paddingBottom: 30 },
-  modalItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 8, marginBottom: 8, backgroundColor: '#0F172A' },
+  modalItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    backgroundColor: '#0F172A',
+  },
   modalItemActive: { backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#00ff00' },
   modalItemName: { color: '#E2E8F0', fontSize: 15, fontWeight: '600' },
   modalItemNameActive: { color: '#00ff00', fontWeight: 'bold' },
@@ -596,12 +827,42 @@ const styles = StyleSheet.create({
   modalEmptyText: { color: '#64748B', textAlign: 'center', marginVertical: 20 },
 
   // Estilos do Accordion por Categoria
-  categoryCardGroup: { marginBottom: 8, backgroundColor: '#0F172A', borderRadius: 10, borderWidth: 1, borderColor: '#1E293B', overflow: 'hidden' },
-  categoryHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14 },
+  categoryCardGroup: {
+    marginBottom: 8,
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    overflow: 'hidden',
+  },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 14,
+  },
   categoryTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   categoryHeaderText: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' },
-  countBadge: { backgroundColor: '#1E293B', paddingVertical: 2, paddingHorizontal: 8, borderRadius: 10 },
+  countBadge: {
+    backgroundColor: '#1E293B',
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+  },
   countBadgeText: { color: '#00ff00', fontSize: 11, fontWeight: 'bold' },
-  categoryChildContainer: { backgroundColor: '#121824', paddingHorizontal: 10, paddingBottom: 8, paddingTop: 4 },
-  childExerciseItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 6, marginVertical: 2 }
+  categoryChildContainer: {
+    backgroundColor: '#121824',
+    paddingHorizontal: 10,
+    paddingBottom: 8,
+    paddingTop: 4,
+  },
+  childExerciseItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    marginVertical: 2,
+  },
 });

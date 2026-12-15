@@ -310,7 +310,9 @@ export const initDatabase = () => {
         }
 
         const logCols = new Set(
-          db.getAllSync<{ name: string }>('PRAGMA table_info(exercise_logs);').map((c) => c.name)
+          db
+            .getAllSync<{ name: string }>('PRAGMA table_info(exercise_logs);')
+            .map((c) => c.name)
         );
         if (!logCols.has('set_type')) {
           db.execSync(`ALTER TABLE exercise_logs ADD COLUMN set_type TEXT DEFAULT 'normal';`);

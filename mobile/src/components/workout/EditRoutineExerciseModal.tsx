@@ -1,24 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  TextInput,
-} from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput } from 'react-native';
 import { RoutineExercise } from '../../services/localDbService';
 import { settingsService } from '../../services/settingsService';
 
 interface EditRoutineExerciseModalProps {
   exercise: RoutineExercise | null;
   onClose: () => void;
-  onSave: (
-    routineExerciseId: number,
-    sets: number,
-    reps: string,
-    restSeconds: number
-  ) => void;
+  onSave: (routineExerciseId: number, sets: number, reps: string, restSeconds: number) => void;
 }
 
 export function EditRoutineExerciseModal({
@@ -41,8 +29,7 @@ export function EditRoutineExerciseModal({
     if (!exercise) return;
     const sets = parseInt(editSets, 10) || 3;
     const reps = editReps.trim() || '10';
-    const rest =
-      parseInt(editRest, 10) || settingsService.getSettings().defaultRestSeconds;
+    const rest = parseInt(editRest, 10) || settingsService.getSettings().defaultRestSeconds;
 
     onSave(exercise.id, sets, reps, rest);
   };
@@ -57,9 +44,7 @@ export function EditRoutineExerciseModal({
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
           <Text style={styles.modalTitle}>Editar Exercício</Text>
-          <Text style={styles.modalSubTitle}>
-            {exercise?.exercise_details?.name}
-          </Text>
+          <Text style={styles.modalSubTitle}>{exercise?.exercise_details?.name}</Text>
 
           <View style={styles.modalField}>
             <Text style={styles.fieldLabel}>SÉRIES</Text>
@@ -73,11 +58,7 @@ export function EditRoutineExerciseModal({
 
           <View style={styles.modalField}>
             <Text style={styles.fieldLabel}>REPETIÇÕES</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={editReps}
-              onChangeText={setEditReps}
-            />
+            <TextInput style={styles.modalInput} value={editReps} onChangeText={setEditReps} />
           </View>
 
           <View style={styles.modalField}>

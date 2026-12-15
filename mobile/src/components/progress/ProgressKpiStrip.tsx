@@ -1,15 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  settingsService,
-  WeightUnit,
-  OneRmFormula,
-} from '../../services/settingsService';
-import {
-  ProgressKpis,
-  formatCompactVolume,
-} from '../../utils/progressAnalytics';
+import { settingsService, WeightUnit, OneRmFormula } from '../../services/settingsService';
+import { ProgressKpis, formatCompactVolume } from '../../utils/progressAnalytics';
 
 interface ProgressKpiStripProps {
   kpis: ProgressKpis;
@@ -17,14 +10,8 @@ interface ProgressKpiStripProps {
   oneRmFormula: OneRmFormula;
 }
 
-export function ProgressKpiStrip({
-  kpis,
-  weightUnit,
-  oneRmFormula,
-}: ProgressKpiStripProps) {
-  const formulaLabel = settingsService
-    .getOneRmFormulaLabel(oneRmFormula)
-    .toUpperCase();
+export function ProgressKpiStrip({ kpis, weightUnit, oneRmFormula }: ProgressKpiStripProps) {
+  const formulaLabel = settingsService.getOneRmFormulaLabel(oneRmFormula).toUpperCase();
   const formattedMaxVolume = formatCompactVolume(kpis.bestVolume, weightUnit);
 
   return (
@@ -54,9 +41,7 @@ export function ProgressKpiStrip({
           <Ionicons name="layers" size={13} color="#A855F7" />
           <Text style={styles.kpiLabel}>VOL. MÁX</Text>
         </View>
-        <Text style={[styles.kpiValue, { color: '#A855F7' }]}>
-          {formattedMaxVolume}
-        </Text>
+        <Text style={[styles.kpiValue, { color: '#A855F7' }]}>{formattedMaxVolume}</Text>
       </View>
     </View>
   );

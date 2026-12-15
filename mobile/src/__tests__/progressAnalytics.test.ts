@@ -97,9 +97,7 @@ describe('progressAnalytics', () => {
     expect(buildProgressChartData(entries, 'estimated_1rm')[0].secondaryLabel).toBe(
       'Base: 100 kg × 5'
     );
-    expect(buildProgressChartData(entries, 'total_volume')[0].secondaryLabel).toBe(
-      '4 séries'
-    );
+    expect(buildProgressChartData(entries, 'total_volume')[0].secondaryLabel).toBe('4 séries');
 
     expect(formatCompactVolume(2500, 'kg')).toBe('2.5t');
     expect(formatCompactVolume(2500, 'lb')).toBe('2.5klb');

@@ -214,9 +214,7 @@ const isValidDateString = (val: unknown): val is string =>
  * Valida estruturalmente, referencialmente e por faixa de valores o payload de backup
  * antes de iniciar qualquer escrita no SQLite.
  */
-export const validateBackupPayload = (
-  backup: unknown
-): { valid: boolean; error?: string } => {
+export const validateBackupPayload = (backup: unknown): { valid: boolean; error?: string } => {
   if (!backup || typeof backup !== 'object') {
     return { valid: false, error: 'O arquivo JSON não contém um objeto de backup válido.' };
   }
@@ -261,11 +259,7 @@ export const validateBackupPayload = (
       };
     }
     const ex = rawEx as Record<string, unknown>;
-    if (
-      !isFiniteInt(ex.id) ||
-      !isNonEmptyString(ex.name) ||
-      !isNonEmptyString(ex.category)
-    ) {
+    if (!isFiniteInt(ex.id) || !isNonEmptyString(ex.name) || !isNonEmptyString(ex.category)) {
       return {
         valid: false,
         error: 'Existem exercícios com campos obrigatórios inválidos no arquivo.',
@@ -321,11 +315,7 @@ export const validateBackupPayload = (
         };
       }
       const re = rawRe as Record<string, unknown>;
-      if (
-        !isFiniteInt(re.id) ||
-        !isFiniteInt(re.routine_id) ||
-        !isFiniteInt(re.exercise_id)
-      ) {
+      if (!isFiniteInt(re.id) || !isFiniteInt(re.routine_id) || !isFiniteInt(re.exercise_id)) {
         return {
           valid: false,
           error: 'Existem vínculos de rotina inválidos no arquivo de backup.',
@@ -604,14 +594,12 @@ export const localDbService = {
         }
       }
 
-      return routines.map(
-        (r: WorkoutRoutineRow): Routine => ({
-          id: r.id,
-          name: r.name,
-          description: r.description,
-          exercises: exercisesByRoutine.get(r.id) ?? [],
-        })
-      );
+      return routines.map((r: WorkoutRoutineRow): Routine => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        exercises: exercisesByRoutine.get(r.id) ?? [],
+      }));
     } catch (err) {
       console.error('Erro em getRoutines:', err);
       return [];
@@ -891,16 +879,14 @@ export const localDbService = {
         }
       }
 
-      return sessions.map(
-        (s: WorkoutSessionRow): WorkoutSession => ({
-          id: s.id,
-          routine_id: s.routine_id,
-          routine_name: s.routine_name,
-          start_time: s.start_time,
-          end_time: s.end_time,
-          logs: logsBySession.get(s.id) ?? [],
-        })
-      );
+      return sessions.map((s: WorkoutSessionRow): WorkoutSession => ({
+        id: s.id,
+        routine_id: s.routine_id,
+        routine_name: s.routine_name,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        logs: logsBySession.get(s.id) ?? [],
+      }));
     } catch (err) {
       console.error('Erro em getWorkoutSessions:', err);
       return [];
@@ -1188,11 +1174,7 @@ export const localDbService = {
     }
   },
 
-  addBodyWeightLog: (
-    weightKg: number,
-    dateIso?: string,
-    notes: string = ''
-  ): number => {
+  addBodyWeightLog: (weightKg: number, dateIso?: string, notes: string = ''): number => {
     try {
       const entryDate = dateIso || new Date().toISOString();
       const res = db.runSync(
@@ -1641,11 +1623,7 @@ export const localDbService = {
 
       rows.forEach((row) => {
         const reps = row.reps_completed || 1;
-        const rounded1RM = settingsService.calculateEstimated1RM(
-          row.weight_kg,
-          reps,
-          formula
-        );
+        const rounded1RM = settingsService.calculateEstimated1RM(row.weight_kg, reps, formula);
         const setVolume = row.weight_kg * reps;
 
         const existing = sessionMap.get(row.session_id);

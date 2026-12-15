@@ -75,10 +75,7 @@ export default function SettingsScreen() {
     }, [loadSettingsData])
   );
 
-  const handleUpdateSetting = <K extends keyof AppSettings>(
-    key: K,
-    value: AppSettings[K]
-  ) => {
+  const handleUpdateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     const updated = settingsService.updateSetting(key, value);
     setSettings(updated);
   };
@@ -137,12 +134,12 @@ export default function SettingsScreen() {
   const showUnitRow = matchesSearch(
     'unidade de carga medida peso kg quilogramas lb libra libras'
   );
-  const showFormulaRow = matchesSearch(
-    'formula de 1rm estimado calculo epley brzycki lander'
-  );
+  const showFormulaRow = matchesSearch('formula de 1rm estimado calculo epley brzycki lander');
   const showLanguageRow = matchesSearch('idioma portugues brasil');
   const showAppearanceRow = matchesSearch('aparencia e inicio tema escuro verde neon');
-  const showBackupRow = matchesSearch('dados e backup exportar importar json restaurar resetar');
+  const showBackupRow = matchesSearch(
+    'dados e backup exportar importar json restaurar resetar'
+  );
   const showAboutRow = matchesSearch('sobre e atualizacoes versao v1.0.0 pro offline sqlite');
 
   const showPreferencesGroup =
@@ -167,10 +164,7 @@ export default function SettingsScreen() {
         <Text style={styles.backHeaderText}>Início</Text>
       </TouchableOpacity>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.pageTitle}>Configurações</Text>
 
         {/* Barra de Pesquisa */}
@@ -194,7 +188,7 @@ export default function SettingsScreen() {
           <View style={styles.emptySearch}>
             <Ionicons name="search-outline" size={34} color="#334155" />
             <Text style={styles.emptySearchText}>
-              Nenhuma configuração encontrada para "{searchQuery}"
+              Nenhuma configuração encontrada para &quot;{searchQuery}&quot;
             </Text>
           </View>
         )}

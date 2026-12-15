@@ -183,25 +183,21 @@ export default function ExercisesTabScreen() {
   };
 
   const handleDelete = (item: Exercise) => {
-    Alert.alert(
-      'Excluir Exercício',
-      `Tem certeza que deseja apagar "${item.name}"?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => {
-            const result = localDbService.deleteExercise(item.id);
-            if (result.success) {
-              fetchExercises();
-            } else {
-              Alert.alert('Atenção', result.message || 'Erro ao excluir.');
-            }
-          },
+    Alert.alert('Excluir Exercício', `Tem certeza que deseja apagar "${item.name}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: () => {
+          const result = localDbService.deleteExercise(item.id);
+          if (result.success) {
+            fetchExercises();
+          } else {
+            Alert.alert('Atenção', result.message || 'Erro ao excluir.');
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const renderMuscleGroupItem = ({ item }: { item: MuscleGroupSummary }) => (
@@ -710,7 +706,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1E293B',
   },
-  categoryWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 10 },
+  categoryWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+    marginBottom: 10,
+  },
   categoryChip: {
     backgroundColor: '#0F172A',
     paddingVertical: 5,

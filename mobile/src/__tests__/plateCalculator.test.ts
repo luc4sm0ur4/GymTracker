@@ -1,8 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import {
-  calculatePlateSetup,
-  inferDefaultBarWeight,
-} from '../utils/plateCalculator';
+import { calculatePlateSetup, inferDefaultBarWeight } from '../utils/plateCalculator';
 
 describe('plateCalculator', () => {
   describe('calculatePlateSetup', () => {

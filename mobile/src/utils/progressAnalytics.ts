@@ -1,8 +1,4 @@
-import {
-  settingsService,
-  WeightUnit,
-  OneRmFormula,
-} from '../services/settingsService';
+import { settingsService, WeightUnit, OneRmFormula } from '../services/settingsService';
 import type { ChartDataPoint } from '../components/ProgressChart';
 
 export type MetricType = 'max_weight' | 'estimated_1rm' | 'total_volume';
@@ -63,8 +59,7 @@ export function normalizeExerciseHistory(
     const rawMaxWeightKg =
       Number(item.max_weight ?? item.maxWeight ?? item.weight_kg ?? 0) || 0;
     const bestReps = Number(item.best_reps ?? item.reps_completed ?? 0) || 0;
-    const rawTotalVolumeKg =
-      Number(item.total_volume ?? item.totalVolume ?? 0) || 0;
+    const rawTotalVolumeKg = Number(item.total_volume ?? item.totalVolume ?? 0) || 0;
 
     const maxWeight = settingsService.toDisplayWeight(rawMaxWeightKg, unit);
     const totalVolume = settingsService.toDisplayWeight(rawTotalVolumeKg, unit);
@@ -79,9 +74,7 @@ export function normalizeExerciseHistory(
 
     const setsCount = Number(item.sets_count ?? item.setsCount ?? 0) || 0;
     const bestSetLabel =
-      bestReps > 0
-        ? `${maxWeight} ${unit} × ${bestReps}`
-        : `${maxWeight} ${unit}`;
+      bestReps > 0 ? `${maxWeight} ${unit} × ${bestReps}` : `${maxWeight} ${unit}`;
 
     return {
       sessionId: Number(item.session_id ?? item.id ?? idx + 1),
@@ -97,9 +90,7 @@ export function normalizeExerciseHistory(
   });
 }
 
-export function computeProgressKpis(
-  history: NormalizedHistoryEntry[]
-): ProgressKpis {
+export function computeProgressKpis(history: NormalizedHistoryEntry[]): ProgressKpis {
   if (history.length === 0) {
     return { prWeight: 0, best1RM: 0, bestVolume: 0, growthPct: 0 };
   }
@@ -110,8 +101,7 @@ export function computeProgressKpis(
 
   const firstVal = history[0].maxWeight;
   const lastVal = history[history.length - 1].maxWeight;
-  const growthPct =
-    firstVal > 0 ? Math.round(((lastVal - firstVal) / firstVal) * 100) : 0;
+  const growthPct = firstVal > 0 ? Math.round(((lastVal - firstVal) / firstVal) * 100) : 0;
 
   return { prWeight, best1RM, bestVolume, growthPct };
 }
@@ -141,8 +131,7 @@ export function buildProgressChartData(
       date: entry.formattedDate,
       shortDate: entry.shortDate,
       value: entry.totalVolume,
-      secondaryLabel:
-        entry.setsCount > 0 ? `${entry.setsCount} séries` : entry.bestSetLabel,
+      secondaryLabel: entry.setsCount > 0 ? `${entry.setsCount} séries` : entry.bestSetLabel,
     };
   });
 }

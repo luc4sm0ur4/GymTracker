@@ -25,10 +25,7 @@ export function ProgressSessionHistoryList({
         <Text style={styles.sectionTitle}>HISTÓRICO DE SESSÕES</Text>
         {history.length >= 2 && growthPct !== 0 && (
           <Text
-            style={[
-              styles.growthBadgeText,
-              { color: growthPct > 0 ? '#00ff00' : '#F87171' },
-            ]}
+            style={[styles.growthBadgeText, { color: growthPct > 0 ? '#00ff00' : '#F87171' }]}
           >
             {growthPct > 0 ? `+${growthPct}%` : `${growthPct}%`} desde o início
           </Text>

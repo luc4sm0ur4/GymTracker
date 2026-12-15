@@ -55,7 +55,9 @@ export default function AddToRoutineScreen() {
   const [selectedEquipment, setSelectedEquipment] = useState<string>('Todos');
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
 
-  const [selectedConfigs, setSelectedConfigs] = useState<Record<number, SelectedExerciseConfig>>({});
+  const [selectedConfigs, setSelectedConfigs] = useState<
+    Record<number, SelectedExerciseConfig>
+  >({});
 
   const loadData = useCallback(() => {
     try {
@@ -273,12 +275,7 @@ export default function AddToRoutineScreen() {
           </TouchableOpacity>
 
           <View style={styles.cardInfo}>
-            <Text
-              style={[
-                styles.exerciseName,
-                isAlreadyAdded && styles.exerciseNameDisabled,
-              ]}
-            >
+            <Text style={[styles.exerciseName, isAlreadyAdded && styles.exerciseNameDisabled]}>
               {item.name}
             </Text>
 
@@ -479,20 +476,11 @@ export default function AddToRoutineScreen() {
       )}
 
       {selectedCount > 0 && (
-        <View
-          style={[
-            styles.footerBar,
-            { paddingBottom: Math.max(insets.bottom, 14) },
-          ]}
-        >
-          <TouchableOpacity
-            style={styles.confirmBtn}
-            onPress={handleConfirmBatchAdd}
-          >
+        <View style={[styles.footerBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+          <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmBatchAdd}>
             <Ionicons name="checkmark-circle" size={20} color="#000000" />
             <Text style={styles.confirmBtnText}>
-              Adicionar {selectedCount}{' '}
-              {selectedCount === 1 ? 'Exercício' : 'Exercícios'}
+              Adicionar {selectedCount} {selectedCount === 1 ? 'Exercício' : 'Exercícios'}
             </Text>
           </TouchableOpacity>
         </View>

@@ -40,7 +40,12 @@ describe('workoutMetrics', () => {
     const newPr = evaluatePersonalRecord(
       [
         ...setsWithHeavyWarmup,
-        { weight_kg: '105', reps_completed: '4', set_type: 'failure' as const, completed: true },
+        {
+          weight_kg: '105',
+          reps_completed: '4',
+          set_type: 'failure' as const,
+          completed: true,
+        },
       ],
       100
     );

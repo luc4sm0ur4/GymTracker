@@ -9,21 +9,12 @@ import {
   Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  AppSettings,
-  DEFAULT_SETTINGS,
-} from '../../services/settingsService';
+import { AppSettings, DEFAULT_SETTINGS } from '../../services/settingsService';
 
 const REST_PRESETS = [30, 45, 60, 90, 120, 180];
 const WEEKLY_GOAL_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 
-export type DetailModalType =
-  | 'profile'
-  | 'workout'
-  | 'alerts'
-  | 'appearance'
-  | 'about'
-  | null;
+export type DetailModalType = 'profile' | 'workout' | 'alerts' | 'appearance' | 'about' | null;
 
 interface SettingsDetailModalsProps {
   activeModal: DetailModalType;
@@ -31,10 +22,7 @@ interface SettingsDetailModalsProps {
   catalogStats: { exercises: number; routines: number };
   formatRestDuration: (seconds: number) => string;
   onClose: () => void;
-  onUpdateSetting: <K extends keyof AppSettings>(
-    key: K,
-    value: AppSettings[K]
-  ) => void;
+  onUpdateSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
   onTestAlerts: () => void;
 }
 
@@ -100,12 +88,7 @@ export function SettingsDetailModals({
                     style={[styles.goalChip, active && styles.goalChipActive]}
                     onPress={() => onUpdateSetting('weeklyGoal', days)}
                   >
-                    <Text
-                      style={[
-                        styles.goalChipText,
-                        active && styles.goalChipTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.goalChipText, active && styles.goalChipTextActive]}>
                       {days}
                     </Text>
                   </TouchableOpacity>
@@ -113,10 +96,7 @@ export function SettingsDetailModals({
               })}
             </View>
 
-            <TouchableOpacity
-              style={styles.primaryModalBtn}
-              onPress={handleSaveAthleteName}
-            >
+            <TouchableOpacity style={styles.primaryModalBtn} onPress={handleSaveAthleteName}>
               <Text style={styles.primaryModalBtnText}>Salvar Perfil</Text>
             </TouchableOpacity>
           </View>
@@ -150,10 +130,7 @@ export function SettingsDetailModals({
                     onPress={() => onUpdateSetting('defaultRestSeconds', secs)}
                   >
                     <Text
-                      style={[
-                        styles.presetChipText,
-                        active && styles.presetChipTextActive,
-                      ]}
+                      style={[styles.presetChipText, active && styles.presetChipTextActive]}
                     >
                       {formatRestDuration(secs)}
                     </Text>
@@ -173,9 +150,7 @@ export function SettingsDetailModals({
               </View>
               <Switch
                 value={settings.autoStartRestTimer}
-                onValueChange={(val) =>
-                  onUpdateSetting('autoStartRestTimer', val)
-                }
+                onValueChange={(val) => onUpdateSetting('autoStartRestTimer', val)}
                 trackColor={{ false: '#1E293B', true: '#166534' }}
                 thumbColor={settings.autoStartRestTimer ? '#00ff00' : '#64748B'}
               />
@@ -183,9 +158,7 @@ export function SettingsDetailModals({
 
             <View style={styles.modalDivider} />
 
-            <Text style={styles.modalLabel}>
-              META SEMANAL ({settings.weeklyGoal} TREINOS)
-            </Text>
+            <Text style={styles.modalLabel}>META SEMANAL ({settings.weeklyGoal} TREINOS)</Text>
             <View style={styles.goalRow}>
               {WEEKLY_GOAL_OPTIONS.map((days) => {
                 const active = settings.weeklyGoal === days;
@@ -195,12 +168,7 @@ export function SettingsDetailModals({
                     style={[styles.goalChip, active && styles.goalChipActive]}
                     onPress={() => onUpdateSetting('weeklyGoal', days)}
                   >
-                    <Text
-                      style={[
-                        styles.goalChipText,
-                        active && styles.goalChipTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.goalChipText, active && styles.goalChipTextActive]}>
                       {days}
                     </Text>
                   </TouchableOpacity>
@@ -240,9 +208,7 @@ export function SettingsDetailModals({
               </View>
               <Switch
                 value={settings.soundAlertEnabled}
-                onValueChange={(val) =>
-                  onUpdateSetting('soundAlertEnabled', val)
-                }
+                onValueChange={(val) => onUpdateSetting('soundAlertEnabled', val)}
                 trackColor={{ false: '#1E293B', true: '#166534' }}
                 thumbColor={settings.soundAlertEnabled ? '#00ff00' : '#64748B'}
               />
@@ -259,18 +225,13 @@ export function SettingsDetailModals({
               </View>
               <Switch
                 value={settings.vibrationAlertEnabled}
-                onValueChange={(val) =>
-                  onUpdateSetting('vibrationAlertEnabled', val)
-                }
+                onValueChange={(val) => onUpdateSetting('vibrationAlertEnabled', val)}
                 trackColor={{ false: '#1E293B', true: '#166534' }}
                 thumbColor={settings.vibrationAlertEnabled ? '#00ff00' : '#64748B'}
               />
             </View>
 
-            <TouchableOpacity
-              style={styles.secondaryModalBtn}
-              onPress={onTestAlerts}
-            >
+            <TouchableOpacity style={styles.secondaryModalBtn} onPress={onTestAlerts}>
               <Ionicons name="notifications-outline" size={17} color="#38BDF8" />
               <Text style={styles.secondaryModalBtnText}>Testar Alerta Agora</Text>
             </TouchableOpacity>
@@ -353,16 +314,13 @@ export function SettingsDetailModals({
               <View style={styles.modalDivider} />
               <View style={styles.infoPanelRow}>
                 <Text style={styles.infoPanelKey}>Catálogo Embutido</Text>
-                <Text style={styles.infoPanelVal}>
-                  {catalogStats.exercises} exercícios
-                </Text>
+                <Text style={styles.infoPanelVal}>{catalogStats.exercises} exercícios</Text>
               </View>
               <View style={styles.modalDivider} />
               <View style={styles.infoPanelRow}>
                 <Text style={styles.infoPanelKey}>Rotinas Salvas</Text>
                 <Text style={styles.infoPanelVal}>
-                  {catalogStats.routines}{' '}
-                  {catalogStats.routines === 1 ? 'rotina' : 'rotinas'}
+                  {catalogStats.routines} {catalogStats.routines === 1 ? 'rotina' : 'rotinas'}
                 </Text>
               </View>
             </View>
