@@ -6,7 +6,6 @@ import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import 'react-native-reanimated';
 import { initDatabase, DATABASE_FILE_NAME } from '../src/database/db';
 
 export { ErrorBoundary } from 'expo-router';
