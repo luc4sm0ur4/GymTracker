@@ -19,8 +19,10 @@ ios/
 *.keystore
 *.p8
 *.p12
+*.pem
 *.key
 *.mobileprovision
+credentials.json
 *.orig.*
 
 # TypeScript & Caches
@@ -31,7 +33,6 @@ ios/
 __pycache__/
 *.py[cod]
 *.pyc
-*.jks
 
 # Variáveis de Ambiente
 .env
