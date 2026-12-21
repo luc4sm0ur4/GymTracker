@@ -1,8 +1,8 @@
 module.exports = ({ config }) => {
-  const profile = process.env.EAS_BUILD_PROFILE;
-  const isRelease = profile === 'preview' || profile === 'production';
+  const profile = process.env.EAS_BUILD_PROFILE?.trim();
+  const shouldBlockInternet = Boolean(profile) && profile !== 'development';
 
-  if (!isRelease) {
+  if (!shouldBlockInternet) {
     return config;
   }
 
