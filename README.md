@@ -119,6 +119,24 @@ Aplicativo mobile **local-first** para registro e acompanhamento de treinos de m
 - [ ] **Build Android (.apk):** Configuração final de identidade no `app.json` e disponibilização de pacote instalável na aba *Releases* via EAS Build.
 
 ---
+## 📦 Build e Distribuição Android (APK)
+
+O projeto usa distribuição direta via `.apk` gerado no **EAS Build** (`mobile/eas.json`), sem publicação na Play Store.
+
+- **Perfis de build:** `preview` e `production` usam `"buildType": "apk"`. Caso um dia o app vá para a Play Store, troque `production` para `"app-bundle"`.
+- **Auto Backup desativado (`allowBackup: false`):** o Android não envia o banco SQLite para o Google Drive. Para migrar ou preservar dados, use a exportação/importação `.json` em *Configurações → Dados e Backup*.
+- **Versionamento obrigatório:** com `appVersionSource: "local"`, incremente `android.versionCode` (`1`, `2`, `3`...) e ajuste `version` em `mobile/app.json` a cada APK entregue. Sem incrementar `versionCode`, o Android recusa instalar por cima.
+- **Mesma keystore sempre:** assine todas as versões com a mesma keystore oficial do EAS (com backup fora do repositório). Trocar a chave impede atualização por cima.
+
+---
+
+### Gerando e validando uma release
+
+1. Dentro de `mobile/`, gere o APK:
+
+   ```bash
+   npx eas-cli build --platform android --profile production
+---
 
 ## 📄 Licença e Créditos
 
