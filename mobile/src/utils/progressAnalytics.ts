@@ -2,6 +2,11 @@ import { settingsService, WeightUnit, OneRmFormula } from '../services/settingsS
 import type { ChartDataPoint } from '../components/ProgressChart';
 
 export type MetricType = 'max_weight' | 'estimated_1rm' | 'total_volume';
+export type ProgressDateLanguage = 'pt-BR' | 'en';
+
+export interface BuildChartDataOptions {
+  setsCountLabel?: (count: number) => string;
+}
 
 export interface ProgressExerciseOption {
   exercise_id: number;
@@ -29,7 +34,10 @@ export interface ProgressKpis {
   growthPct: number;
 }
 
-export function formatProgressDates(raw: string): {
+export function formatProgressDates(
+  raw: string,
+  language: ProgressDateLanguage = 'pt-BR'
+): {
   formattedDate: string;
   shortDate: string;
 } {
@@ -41,6 +49,12 @@ export function formatProgressDates(raw: string): {
   const day = parsed.getDate().toString().padStart(2, '0');
   const month = (parsed.getMonth() + 1).toString().padStart(2, '0');
   const year = parsed.getFullYear().toString().slice(-2);
+  if (language === 'en') {
+    return {
+      formattedDate: `${month}/${day}/${year}`,
+      shortDate: `${month}/${day}`,
+    };
+  }
   return {
     formattedDate: `${day}/${month}/${year}`,
     shortDate: `${day}/${month}`,
@@ -50,11 +64,12 @@ export function formatProgressDates(raw: string): {
 export function normalizeExerciseHistory(
   rawHistory: Record<string, unknown>[],
   unit: WeightUnit,
-  formula: OneRmFormula
+  formula: OneRmFormula,
+  language: ProgressDateLanguage = 'pt-BR'
 ): NormalizedHistoryEntry[] {
   return rawHistory.map((item, idx) => {
     const rawDate = String(item.date ?? item.start_time ?? item.created_at ?? '');
-    const { formattedDate, shortDate } = formatProgressDates(rawDate);
+    const { formattedDate, shortDate } = formatProgressDates(rawDate, language);
 
     const rawMaxWeightKg =
       Number(item.max_weight ?? item.maxWeight ?? item.weight_kg ?? 0) || 0;
@@ -108,8 +123,11 @@ export function computeProgressKpis(history: NormalizedHistoryEntry[]): Progress
 
 export function buildProgressChartData(
   history: NormalizedHistoryEntry[],
-  metric: MetricType
+  metric: MetricType,
+  options?: BuildChartDataOptions
 ): ChartDataPoint[] {
+  const formatSetsCount = options?.setsCountLabel ?? ((count: number) => `${count} séries`);
+
   return history.map((entry) => {
     if (metric === 'max_weight') {
       return {
@@ -131,7 +149,8 @@ export function buildProgressChartData(
       date: entry.formattedDate,
       shortDate: entry.shortDate,
       value: entry.totalVolume,
-      secondaryLabel: entry.setsCount > 0 ? `${entry.setsCount} séries` : entry.bestSetLabel,
+      secondaryLabel:
+        entry.setsCount > 0 ? formatSetsCount(entry.setsCount) : entry.bestSetLabel,
     };
   });
 }

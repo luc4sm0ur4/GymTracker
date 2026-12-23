@@ -18,6 +18,7 @@ import {
   SetType,
 } from '../../src/services/localDbService';
 import { settingsService, WeightUnit } from '../../src/services/settingsService';
+import { useTranslations } from '../../src/i18n/useTranslations';
 
 interface EditableLogItem {
   tempKey: string;
@@ -33,32 +34,28 @@ const SET_TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'dropset', 'failure'];
 
 const SET_TYPE_META: Record<
   SetType,
-  { badge: string; label: string; color: string; border: string; bg: string }
+  { badge: string; color: string; border: string; bg: string }
 > = {
   normal: {
     badge: 'N',
-    label: 'Normal',
     color: '#FFFFFF',
     border: '#334155',
     bg: '#1E293B',
   },
   warmup: {
     badge: 'W',
-    label: 'Aquec.',
     color: '#F59E0B',
     border: '#F59E0B',
     bg: 'rgba(245, 158, 11, 0.15)',
   },
   dropset: {
     badge: 'D',
-    label: 'Drop',
     color: '#A855F7',
     border: '#A855F7',
     bg: 'rgba(168, 85, 247, 0.15)',
   },
   failure: {
     badge: 'F',
-    label: 'Falha',
     color: '#EF4444',
     border: '#EF4444',
     bg: 'rgba(239, 68, 68, 0.15)',
@@ -68,6 +65,7 @@ const SET_TYPE_META: Record<
 export default function WorkoutHistoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { t, language } = useTranslations();
   const sessionId = parseInt(Array.isArray(id) ? id[0] : id || '0', 10);
 
   const [session, setSession] = useState<WorkoutSession | null>(null);
@@ -181,10 +179,7 @@ export default function WorkoutHistoryDetailScreen() {
 
   const handleRemoveSet = (flatIndex: number) => {
     if (editableLogs.length <= 1) {
-      Alert.alert(
-        'Atenção',
-        'A sessão precisa ter pelo menos uma série. Para apagar o treino completo, use o botão de lixeira no topo.'
-      );
+      Alert.alert(t.common.attentionTitle, t.workoutHistory.minOneSetMsg);
       return;
     }
 
@@ -216,34 +211,30 @@ export default function WorkoutHistoryDetailScreen() {
 
     const ok = localDbService.updateWorkoutSessionLogs(session.id, normalizedLogs);
     if (ok) {
-      Alert.alert('Alterações Salvas', 'Os registros deste treino foram atualizados.');
+      Alert.alert(t.workoutHistory.saveSuccessTitle, t.workoutHistory.saveSuccessMsg);
       loadSession();
     } else {
-      Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+      Alert.alert(t.common.errorTitle, t.workoutHistory.saveErrorMsg);
     }
   };
 
   const handleDeleteSession = () => {
     if (!session) return;
-    Alert.alert(
-      'Excluir Treino',
-      'Deseja apagar permanentemente esta sessão do histórico? Esta ação não pode ser desfeita.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => {
-            const ok = localDbService.deleteWorkoutSession(session.id);
-            if (ok) {
-              router.back();
-            } else {
-              Alert.alert('Erro', 'Não foi possível excluir a sessão.');
-            }
-          },
+    Alert.alert(t.workoutHistory.deleteTitle, t.workoutHistory.deleteMsg, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.common.delete,
+        style: 'destructive',
+        onPress: () => {
+          const ok = localDbService.deleteWorkoutSession(session.id);
+          if (ok) {
+            router.back();
+          } else {
+            Alert.alert(t.common.errorTitle, t.workoutHistory.deleteErrorMsg);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   if (loading) {
@@ -257,16 +248,16 @@ export default function WorkoutHistoryDetailScreen() {
   if (!session) {
     return (
       <View style={styles.loadingContainer}>
-        <Text style={styles.emptyText}>Sessão não encontrada.</Text>
+        <Text style={styles.emptyText}>{t.workoutHistory.sessionNotFound}</Text>
         <TouchableOpacity style={styles.backFallbackBtn} onPress={() => router.back()}>
-          <Text style={styles.backFallbackText}>Voltar</Text>
+          <Text style={styles.backFallbackText}>{t.workoutHistory.backBtn}</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
   const startDate = new Date(session.start_time);
-  const formattedDate = startDate.toLocaleDateString('pt-BR', {
+  const formattedDate = startDate.toLocaleDateString(language === 'en' ? 'en-US' : 'pt-BR', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -288,7 +279,7 @@ export default function WorkoutHistoryDetailScreen() {
 
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {session.routine_name || 'Detalhes do Treino'}
+            {session.routine_name || t.workoutHistory.headerTitleFallback}
           </Text>
           <Text style={styles.headerSub}>{formattedDate}</Text>
         </View>
@@ -300,7 +291,7 @@ export default function WorkoutHistoryDetailScreen() {
 
           {hasChanges && (
             <TouchableOpacity style={styles.saveHeaderBtn} onPress={handleSaveChanges}>
-              <Text style={styles.saveHeaderBtnText}>Salvar</Text>
+              <Text style={styles.saveHeaderBtnText}>{t.common.save}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -310,19 +301,19 @@ export default function WorkoutHistoryDetailScreen() {
         {/* Resumo da Sessão */}
         <View style={styles.kpiRow}>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>DURAÇÃO</Text>
+            <Text style={styles.kpiLabel}>{t.workoutHistory.kpiDuration}</Text>
             <Text style={styles.kpiValue}>{durationMin} min</Text>
           </View>
 
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>VOLUME</Text>
+            <Text style={styles.kpiLabel}>{t.workoutHistory.kpiVolume}</Text>
             <Text style={styles.kpiValue}>
               {summary.totalVolume} {weightUnit}
             </Text>
           </View>
 
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>SÉRIES VÁLIDAS</Text>
+            <Text style={styles.kpiLabel}>{t.workoutHistory.kpiWorkingSets}</Text>
             <Text style={styles.kpiValue}>
               {summary.workingSets}/{summary.totalSets}
             </Text>
@@ -331,12 +322,12 @@ export default function WorkoutHistoryDetailScreen() {
 
         {/* Legenda de Tipos de Série */}
         <View style={styles.legendBar}>
-          <Text style={styles.legendTitle}>Toque na tag da série para alterar:</Text>
+          <Text style={styles.legendTitle}>{t.workoutHistory.legendTitle}</Text>
           <View style={styles.legendChips}>
-            {(['normal', 'warmup', 'dropset', 'failure'] as SetType[]).map((t) => {
-              const meta = SET_TYPE_META[t];
+            {SET_TYPE_CYCLE.map((setType) => {
+              const meta = SET_TYPE_META[setType];
               return (
-                <View key={t} style={styles.legendItem}>
+                <View key={setType} style={styles.legendItem}>
                   <View
                     style={[
                       styles.legendDot,
@@ -347,7 +338,9 @@ export default function WorkoutHistoryDetailScreen() {
                       {meta.badge}
                     </Text>
                   </View>
-                  <Text style={styles.legendLabel}>{meta.label}</Text>
+                  <Text style={styles.legendLabel}>
+                    {t.workoutHistory.setTypeLabels[setType]}
+                  </Text>
                 </View>
               );
             })}
@@ -360,9 +353,9 @@ export default function WorkoutHistoryDetailScreen() {
             <Text style={styles.exerciseName}>{group.exercise_name}</Text>
 
             <View style={styles.tableHeader}>
-              <Text style={[styles.colHeader, { width: 42 }]}>TIPO</Text>
+              <Text style={[styles.colHeader, { width: 42 }]}>{t.workoutHistory.colType}</Text>
               <Text style={[styles.colHeader, { flex: 1 }]}>{weightUnit.toUpperCase()}</Text>
-              <Text style={[styles.colHeader, { flex: 1 }]}>REPS</Text>
+              <Text style={[styles.colHeader, { flex: 1 }]}>{t.workoutHistory.colReps}</Text>
               <Text style={[styles.colHeader, { width: 34 }]}> </Text>
             </View>
 

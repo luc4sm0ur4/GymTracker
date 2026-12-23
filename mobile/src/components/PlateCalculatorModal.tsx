@@ -18,6 +18,7 @@ import {
   inferDefaultBarWeight,
   calculatePlateSetup,
 } from '../utils/plateCalculator';
+import { useTranslations } from '../i18n/useTranslations';
 
 interface PlateCalculatorModalProps {
   visible: boolean;
@@ -34,6 +35,7 @@ export function PlateCalculatorModal({
   exerciseName,
   onApplyWeight,
 }: PlateCalculatorModalProps) {
+  const { t } = useTranslations();
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [targetInput, setTargetInput] = useState('60');
   const [barWeight, setBarWeight] = useState<number>(20);
@@ -107,13 +109,13 @@ export function PlateCalculatorModal({
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Calculadora de Anilhas</Text>
+              <Text style={styles.title}>{t.plateCalculator.title}</Text>
               {exerciseName ? (
                 <Text style={styles.subtitle} numberOfLines={1}>
                   {exerciseName}
                 </Text>
               ) : (
-                <Text style={styles.subtitle}>Montagem simétrica por lado da barra</Text>
+                <Text style={styles.subtitle}>{t.plateCalculator.subtitle}</Text>
               )}
             </View>
 
@@ -124,7 +126,7 @@ export function PlateCalculatorModal({
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.sectionLabel}>
-              CARGA TOTAL ALVO ({weightUnit.toUpperCase()})
+              {t.plateCalculator.targetLabel(weightUnit.toUpperCase())}
             </Text>
             <View style={styles.targetRow}>
               <TouchableOpacity
@@ -158,7 +160,7 @@ export function PlateCalculatorModal({
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.sectionLabel}>PESO DA BARRA</Text>
+            <Text style={styles.sectionLabel}>{t.plateCalculator.barWeightLabel}</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -173,7 +175,7 @@ export function PlateCalculatorModal({
                     onPress={() => setBarWeight(preset.weight)}
                   >
                     <Text style={[styles.barChipText, active && styles.barChipTextActive]}>
-                      {preset.label}
+                      {t.plateCalculator.barPresetLabel(preset.label)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -182,9 +184,9 @@ export function PlateCalculatorModal({
 
             <View style={styles.visualCard}>
               <View style={styles.visualHeaderRow}>
-                <Text style={styles.visualTitle}>MONTAGEM EM CADA LADO</Text>
+                <Text style={styles.visualTitle}>{t.plateCalculator.perSideTitle}</Text>
                 <Text style={styles.perSideBadge}>
-                  {calculation.weightPerSide} {weightUnit} / lado
+                  {t.plateCalculator.perSideBadge(calculation.weightPerSide, weightUnit)}
                 </Text>
               </View>
 
@@ -195,8 +197,8 @@ export function PlateCalculatorModal({
                 {calculation.perSidePlates.length === 0 ? (
                   <Text style={styles.emptyPlatesText}>
                     {calculation.belowBar
-                      ? `Carga menor que a barra (${barWeight} ${weightUnit})`
-                      : 'Apenas a barra (sem anilhas)'}
+                      ? t.plateCalculator.belowBarMessage(barWeight, weightUnit)
+                      : t.plateCalculator.barOnlyMessage}
                   </Text>
                 ) : (
                   <ScrollView
@@ -239,15 +241,16 @@ export function PlateCalculatorModal({
 
               {calculation.remainderTotal > 0 && !calculation.belowBar && (
                 <Text style={styles.warningText}>
-                  Carga atingida: {calculation.achievedTotal} {weightUnit} (diferença de{' '}
-                  {calculation.remainderTotal} {weightUnit} com as anilhas selecionadas)
+                  {t.plateCalculator.remainderWarning(
+                    calculation.achievedTotal,
+                    calculation.remainderTotal,
+                    weightUnit
+                  )}
                 </Text>
               )}
             </View>
 
-            <Text style={styles.sectionLabel}>
-              ANILHAS DISPONÍVEIS (TOQUE PARA ATIVAR/DESATIVAR)
-            </Text>
+            <Text style={styles.sectionLabel}>{t.plateCalculator.availablePlatesLabel}</Text>
             <View style={styles.platesFilterWrap}>
               {allPlates.map((plate) => {
                 const enabled = enabledPlates.includes(plate.weight);
@@ -278,12 +281,12 @@ export function PlateCalculatorModal({
             <TouchableOpacity style={styles.applyBtn} onPress={handleConfirmApply}>
               <Ionicons name="checkmark-circle" size={20} color="#000000" />
               <Text style={styles.applyBtnText}>
-                Aplicar {calculation.achievedTotal} {weightUnit} na Série
+                {t.plateCalculator.applyWeightBtn(calculation.achievedTotal, weightUnit)}
               </Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.doneBtn} onPress={onClose}>
-              <Text style={styles.doneBtnText}>Fechar</Text>
+              <Text style={styles.doneBtnText}>{t.plateCalculator.close}</Text>
             </TouchableOpacity>
           )}
         </View>

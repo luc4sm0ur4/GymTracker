@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { settingsService, WeightUnit, OneRmFormula } from '../../services/settingsService';
 import { ProgressKpis, formatCompactVolume } from '../../utils/progressAnalytics';
+import { useTranslations } from '../../i18n/useTranslations';
 
 interface ProgressKpiStripProps {
   kpis: ProgressKpis;
@@ -11,6 +12,7 @@ interface ProgressKpiStripProps {
 }
 
 export function ProgressKpiStrip({ kpis, weightUnit, oneRmFormula }: ProgressKpiStripProps) {
+  const { t } = useTranslations();
   const formulaLabel = settingsService.getOneRmFormulaLabel(oneRmFormula).toUpperCase();
   const formattedMaxVolume = formatCompactVolume(kpis.bestVolume, weightUnit);
 
@@ -19,7 +21,7 @@ export function ProgressKpiStrip({ kpis, weightUnit, oneRmFormula }: ProgressKpi
       <View style={styles.kpiCard}>
         <View style={styles.kpiTop}>
           <Ionicons name="trophy" size={13} color="#FFD700" />
-          <Text style={styles.kpiLabel}>PR MÁXIMO</Text>
+          <Text style={styles.kpiLabel}>{t.progress.kpiMaxPr}</Text>
         </View>
         <Text style={[styles.kpiValue, { color: '#FFD700' }]}>
           {kpis.prWeight} {weightUnit}
@@ -39,7 +41,7 @@ export function ProgressKpiStrip({ kpis, weightUnit, oneRmFormula }: ProgressKpi
       <View style={styles.kpiCard}>
         <View style={styles.kpiTop}>
           <Ionicons name="layers" size={13} color="#A855F7" />
-          <Text style={styles.kpiLabel}>VOL. MÁX</Text>
+          <Text style={styles.kpiLabel}>{t.progress.kpiMaxVol}</Text>
         </View>
         <Text style={[styles.kpiValue, { color: '#A855F7' }]}>{formattedMaxVolume}</Text>
       </View>

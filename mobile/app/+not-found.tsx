@@ -1,15 +1,18 @@
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslations } from '../src/i18n/useTranslations';
 
 export default function NotFoundScreen() {
+  const { t } = useTranslations();
+
   return (
     <>
-      <Stack.Screen options={{ title: 'Página não encontrada' }} />
+      <Stack.Screen options={{ title: t.notFound.headerTitle }} />
       <View style={styles.container}>
-        <Text style={styles.title}>Esta tela não existe.</Text>
+        <Text style={styles.title}>{t.notFound.title}</Text>
 
         <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Voltar para o início</Text>
+          <Text style={styles.linkText}>{t.notFound.backHome}</Text>
         </Link>
       </View>
     </>

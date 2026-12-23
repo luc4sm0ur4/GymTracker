@@ -5,7 +5,7 @@ import { RoutineExercise, ExerciseLog, SetType } from '../../services/localDbSer
 import { settingsService, WeightUnit } from '../../services/settingsService';
 import { ExerciseMediaPreview } from '../ExerciseMediaPreview';
 import { evaluatePersonalRecord, parseNumericInput } from '../../utils/workoutMetrics';
-import { getTranslations, AppLanguage } from '../../i18n/translations';
+import { getTranslations, translateCategory, AppLanguage } from '../../i18n/translations';
 
 export interface DraftSetItem {
   set_number: number;
@@ -142,7 +142,8 @@ export function WorkoutExerciseCard({
 
           <View style={styles.metaRow}>
             <Text style={styles.exerciseCategory}>
-              {exercise.exercise_details.category} • {exercise.rest_time_seconds}s
+              {translateCategory(exercise.exercise_details.category, language)} •{' '}
+              {exercise.rest_time_seconds}s
             </Text>
 
             <View style={[styles.prBadge, isNewSessionPR && styles.prBadgeNew]}>

@@ -169,6 +169,272 @@ export interface TranslationDictionary {
     restDoneTitle: string;
     restDoneBody: string;
   };
+  common: {
+    cancel: string;
+    delete: string;
+    save: string;
+    close: string;
+    errorTitle: string;
+    attentionTitle: string;
+    successTitle: string;
+    all: string;
+    ok: string;
+  };
+  notFound: {
+    headerTitle: string;
+    title: string;
+    backHome: string;
+  };
+  categories: Record<string, string>;
+  equipments: Record<string, string>;
+  dbError: {
+    storageUnavailableMsg: string;
+    shareDbDialogTitle: string;
+    shareDiagDialogTitle: string;
+    diagSavedTitle: string;
+    diagSavedMsg: (uri: string) => string;
+    exportErrorMsg: string;
+    title: string;
+    subtitle: string;
+    technicalDetail: string;
+    retry: string;
+    exportBtn: string;
+  };
+  routines: {
+    headerTitle: string;
+    deleteTitle: string;
+    deleteMsg: (name: string) => string;
+    emptyExercises: string;
+    exercisesBtn: string;
+    startBtn: string;
+    emptyList: string;
+  };
+  createRoutine: {
+    headerTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    descLabel: string;
+    descPlaceholder: string;
+    submitBtn: string;
+    nameRequiredMsg: string;
+    createdMsg: string;
+    saveErrorTitle: string;
+  };
+  createExercise: {
+    headerTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    categoryLabel: string;
+    submitBtn: string;
+    nameRequiredMsg: string;
+    createdMsg: string;
+    saveErrorTitle: string;
+  };
+  dataBackup: {
+    backSettings: string;
+    pageTitle: string;
+    backupSection: string;
+    exportRowTitle: string;
+    importSection: string;
+    importRowTitle: string;
+    importOtherTitle: string;
+    importOtherSub: string;
+    resetRowTitle: string;
+    storageErrorTitle: string;
+    storageErrorMsg: string;
+    exportDialogTitle: string;
+    backupCreatedTitle: string;
+    backupCreatedMsg: (uri: string) => string;
+    exportErrorMsg: string;
+    restoreConfirmTitle: string;
+    restoreConfirmMsg: string;
+    restoreConfirmBtn: string;
+    restoreCancelledTitle: string;
+    safetyBackupErrorMsg: string;
+    restoreSuccessTitle: string;
+    restoreSuccessMsg: (uri: string) => string;
+    importErrorTitle: string;
+    invalidFormatMsg: string;
+    readErrorMsg: string;
+    resetConfirmTitle: string;
+    resetConfirmMsg: string;
+    resetConfirmBtn: string;
+    resetSuccessTitle: string;
+    resetSuccessMsg: string;
+    resetErrorMsg: string;
+    comingSoonTitle: string;
+    comingSoonMsg: string;
+  };
+  history: {
+    headerTitle: string;
+    completedWorkoutFallback: string;
+    setPrefix: string;
+    noLogs: string;
+    emptyList: string;
+  };
+  bodyWeight: {
+    headerTitle: string;
+    formTitle: string;
+    addBtn: string;
+    notesPlaceholder: string;
+    kpiCurrent: string;
+    kpiDelta: string;
+    kpiMinMax: string;
+    chartTitle: (unit: string) => string;
+    historySectionTitle: string;
+    emptyText: string;
+    invalidValueTitle: string;
+    invalidValueMsg: (unit: string) => string;
+    saveErrorMsg: string;
+    deleteTitle: string;
+    deleteMsg: string;
+    removeBtn: string;
+  };
+  exercises: {
+    headerTitle: string;
+    catalogCount: (count: number) => string;
+    exerciseCount: (count: number) => string;
+    searchInGroup: (group: string) => string;
+    searchAll: string;
+    targetLabel: (muscle: string) => string;
+    emptyFiltered: string;
+    clearEquipmentFilter: string;
+    editModalTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    muscleGroupLabel: string;
+    equipmentLabel: string;
+    nameBlankMsg: string;
+    updateErrorMsg: string;
+    deleteTitle: string;
+    deleteMsg: (name: string) => string;
+    deleteErrorFallback: string;
+  };
+  addToRoutine: {
+    headerTitle: string;
+    availableCount: (count: number) => string;
+    newBtn: string;
+    searchPlaceholder: string;
+    alreadyInRoutine: string;
+    setsLabel: string;
+    repsLabel: string;
+    restLabel: string;
+    confirmAdd: (count: number) => string;
+    addErrorMsg: string;
+  };
+  workoutHistory: {
+    setTypeLabels: {
+      normal: string;
+      warmup: string;
+      dropset: string;
+      failure: string;
+    };
+    minOneSetMsg: string;
+    saveSuccessTitle: string;
+    saveSuccessMsg: string;
+    saveErrorMsg: string;
+    deleteTitle: string;
+    deleteMsg: string;
+    deleteErrorMsg: string;
+    sessionNotFound: string;
+    backBtn: string;
+    headerTitleFallback: string;
+    kpiDuration: string;
+    kpiVolume: string;
+    kpiWorkingSets: string;
+    legendTitle: string;
+    colType: string;
+    colReps: string;
+  };
+  progress: {
+    headerTitle: string;
+    exercisesWithHistory: (count: number) => string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    exerciseFallback: string;
+    selectedExerciseEyebrow: string;
+    sessionsRecorded: (count: number) => string;
+    tabMaxWeight: string;
+    tabEstimated1Rm: string;
+    tabVolume: string;
+    chartTitleMaxWeight: string;
+    chartTitle1Rm: (formulaLabel: string) => string;
+    chartTitleVolume: string;
+    kpiMaxPr: string;
+    kpiMaxVol: string;
+    historySectionTitle: string;
+    growthSinceStart: (pct: number) => string;
+    historyEntryMeta: (est1Rm: number, volume: number, unit: string) => string;
+    pickerTitle: string;
+    pickerSearchPlaceholder: string;
+    sessionCountShort: (count: number) => string;
+    chartSetsCount: (count: number) => string;
+    chartEmptyTitle: string;
+    chartEmptySubtitle: string;
+    chartSinglePointHint: string;
+  };
+  progression: {
+    headerTitle: string;
+    headerSubtitle: string;
+    periodLabels: Record<'1M' | '3M' | '1A' | 'Geral', string>;
+    allExercisesLabel: string;
+    allExercisesSubtitle: string;
+    kpiMaxWeightAll: string;
+    kpiMaxWeight: string;
+    kpiEstimated1Rm: string;
+    kpiTotalVolume: string;
+    kpiSetsWorkouts: string;
+    historyTitleAll: string;
+    historyTitleExercise: string;
+    emptyText: string;
+    freeWorkoutFallback: string;
+    filterModalTitle: string;
+    searchPlaceholder: string;
+    viewLabel: string;
+    sortCategories: string;
+    noCategoriesFound: string;
+  };
+  editRoutineExercise: {
+    title: string;
+    setsLabel: string;
+    repsLabel: string;
+    restLabel: string;
+    cancel: string;
+    save: string;
+  };
+  exerciseDetail: {
+    tabOverview: string;
+    tabInstructions: string;
+    musclesSection: string;
+    primaryBadge: string;
+    summarySection: string;
+    defaultSummary: string;
+    defaultInstructions: string;
+  };
+  plateCalculator: {
+    title: string;
+    subtitle: string;
+    targetLabel: (unit: string) => string;
+    barWeightLabel: string;
+    barPresetLabel: (label: string) => string;
+    perSideTitle: string;
+    perSideBadge: (weight: number, unit: string) => string;
+    belowBarMessage: (barWeight: number, unit: string) => string;
+    barOnlyMessage: string;
+    remainderWarning: (achieved: number, remainder: number, unit: string) => string;
+    availablePlatesLabel: string;
+    applyWeightBtn: (weight: number, unit: string) => string;
+    close: string;
+  };
+  oneRmEquations: {
+    epley: string;
+    brzycki: string;
+    lander: string;
+  };
+  exerciseErrors: {
+    linkedToRoutine: string;
+    deleteDbError: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -340,6 +606,329 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       restDoneTitle: 'Descanso concluído! 💪',
       restDoneBody: 'Hora de voltar para a próxima série.',
     },
+    common: {
+      cancel: 'Cancelar',
+      delete: 'Excluir',
+      save: 'Salvar',
+      close: 'Fechar',
+      errorTitle: 'Erro',
+      attentionTitle: 'Atenção',
+      successTitle: 'Sucesso',
+      all: 'Todos',
+      ok: 'OK',
+    },
+    notFound: {
+      headerTitle: 'Página não encontrada',
+      title: 'Esta tela não existe.',
+      backHome: 'Voltar para o início',
+    },
+    categories: {
+      Peito: 'Peito',
+      Costas: 'Costas',
+      Ombros: 'Ombros',
+      Bíceps: 'Bíceps',
+      Tríceps: 'Tríceps',
+      Quadríceps: 'Quadríceps',
+      Glúteos: 'Glúteos',
+      Posteriores: 'Posteriores',
+      Abdômen: 'Abdômen',
+      Adutores: 'Adutores',
+      Abdutores: 'Abdutores',
+      Panturrilhas: 'Panturrilhas',
+      Trapézio: 'Trapézio',
+      Antebraços: 'Antebraços',
+      Oblíquos: 'Oblíquos',
+      Lombar: 'Lombar',
+      Cardio: 'Cardio',
+      Pernas: 'Pernas',
+      Outro: 'Outro',
+      Geral: 'Geral',
+    },
+    equipments: {
+      Barra: 'Barra',
+      Halteres: 'Halteres',
+      Máquina: 'Máquina',
+      Polia: 'Polia',
+      'Peso Corporal': 'Peso Corporal',
+      Smith: 'Smith',
+      Kettlebell: 'Kettlebell',
+      Cardio: 'Cardio',
+      Livre: 'Livre',
+    },
+    dbError: {
+      storageUnavailableMsg: 'Armazenamento inacessível para exportar o diagnóstico.',
+      shareDbDialogTitle: 'Exportar Banco SQLite Bruto (GymTracker)',
+      shareDiagDialogTitle: 'Exportar Diagnóstico do GymTracker',
+      diagSavedTitle: 'Diagnóstico Salvo',
+      diagSavedMsg: (uri) => `Arquivo salvo em: ${uri}`,
+      exportErrorMsg: 'Não foi possível exportar o arquivo de diagnóstico.',
+      title: 'Não foi possível abrir seus dados',
+      subtitle:
+        'Ocorreu uma falha ao inicializar ou migrar o banco de dados local. Seus dados originais foram preservados pela transação.',
+      technicalDetail: 'DETALHE TÉCNICO',
+      retry: 'Tentar novamente',
+      exportBtn: 'Exportar banco / diagnóstico',
+    },
+    routines: {
+      headerTitle: 'Minhas Rotinas de Treino',
+      deleteTitle: 'Excluir Treino',
+      deleteMsg: (name) => `Deseja apagar a rotina "${name}"?`,
+      emptyExercises: 'Nenhum exercício vinculado.',
+      exercisesBtn: 'Exercícios',
+      startBtn: 'Iniciar',
+      emptyList: 'Nenhuma rotina cadastrada ainda.',
+    },
+    createRoutine: {
+      headerTitle: 'Novo Treino',
+      nameLabel: 'NOME DO TREINO',
+      namePlaceholder: 'Ex: Treino A - Peito e Tríceps',
+      descLabel: 'DESCRIÇÃO (OPCIONAL)',
+      descPlaceholder: 'Ex: Foco em hipertrofia com descanso de 60s',
+      submitBtn: 'Criar Treino',
+      nameRequiredMsg: 'Por favor, informe o nome do treino.',
+      createdMsg: 'Treino criado com sucesso!',
+      saveErrorTitle: 'Erro ao Salvar',
+    },
+    createExercise: {
+      headerTitle: 'Novo Exercício',
+      nameLabel: 'NOME DO EXERCÍCIO',
+      namePlaceholder: 'Ex: Leg Press 45°',
+      categoryLabel: 'CATEGORIA',
+      submitBtn: 'Criar Exercício',
+      nameRequiredMsg: 'Por favor, informe o nome do exercício.',
+      createdMsg: 'Exercício cadastrado com sucesso!',
+      saveErrorTitle: 'Erro ao Salvar',
+    },
+    dataBackup: {
+      backSettings: 'Configurações',
+      pageTitle: 'Dados e backup',
+      backupSection: 'Fazer backup',
+      exportRowTitle: 'Exportar backup (JSON)',
+      importSection: 'Trazer dados',
+      importRowTitle: 'Importar backup (JSON)',
+      importOtherTitle: 'Importar de outro aplicativo',
+      importOtherSub: 'FitNotes, Strong, Hevy ou Apple Saúde',
+      resetRowTitle: 'Redefinir tudo',
+      storageErrorTitle: 'Erro de Armazenamento',
+      storageErrorMsg: 'Não foi possível acessar a pasta de arquivos do dispositivo.',
+      exportDialogTitle: 'Exportar Backup do GymTracker',
+      backupCreatedTitle: 'Backup Criado',
+      backupCreatedMsg: (uri) => `Arquivo salvo em: ${uri}`,
+      exportErrorMsg: 'Não foi possível gerar o arquivo de backup.',
+      restoreConfirmTitle: 'Restaurar Backup',
+      restoreConfirmMsg:
+        'A importação irá substituir os exercícios, rotinas e histórico atuais. Um backup automático de segurança do estado atual será salvo antes da restauração. Deseja continuar?',
+      restoreConfirmBtn: 'Restaurar',
+      restoreCancelledTitle: 'Restauração Cancelada',
+      safetyBackupErrorMsg:
+        'Não foi possível criar o arquivo de backup de segurança antes de restaurar. Seus dados atuais não foram alterados.',
+      restoreSuccessTitle: 'Backup Restaurado',
+      restoreSuccessMsg: (uri) =>
+        `Seus dados foram restaurados com sucesso.\n\nBackup de segurança salvo em:\n${uri}`,
+      importErrorTitle: 'Erro na Importação',
+      invalidFormatMsg: 'O arquivo selecionado não contém um formato de backup válido.',
+      readErrorMsg: 'Falha ao ler o arquivo JSON de backup selecionado.',
+      resetConfirmTitle: 'Redefinir Tudo',
+      resetConfirmMsg:
+        'Tem certeza que deseja apagar TODOS os exercícios, treinos e históricos do aplicativo? Esta ação não pode ser desfeita.',
+      resetConfirmBtn: 'Apagar Todos os Dados',
+      resetSuccessTitle: 'Banco Limpo',
+      resetSuccessMsg: 'Todos os dados foram excluídos.',
+      resetErrorMsg: 'Falha ao resetar os dados.',
+      comingSoonTitle: 'Em Breve',
+      comingSoonMsg:
+        'A importação direta de outros apps estará disponível nas próximas versões.',
+    },
+    history: {
+      headerTitle: 'Histórico de Treinos',
+      completedWorkoutFallback: 'Treino Concluído',
+      setPrefix: 'Série',
+      noLogs: 'Nenhum registro de carga salvo nesta sessão.',
+      emptyList: 'Nenhum treino concluído ainda.',
+    },
+    bodyWeight: {
+      headerTitle: 'Peso Corporal',
+      formTitle: 'REGISTRAR PESAGEM',
+      addBtn: 'Registrar',
+      notesPlaceholder: 'Observação opcional (ex.: Em jejum, Pós-treino)',
+      kpiCurrent: 'ATUAL',
+      kpiDelta: 'VARIAÇÃO',
+      kpiMinMax: 'MÍN / MÁX',
+      chartTitle: (unit) => `Histórico Corporal (${unit})`,
+      historySectionTitle: 'HISTÓRICO DE PESAGENS',
+      emptyText:
+        'Nenhuma pesagem registrada ainda. Adicione seu peso acima para acompanhar a evolução.',
+      invalidValueTitle: 'Valor Inválido',
+      invalidValueMsg: (unit) => `Informe um peso válido em ${unit}.`,
+      saveErrorMsg: 'Não foi possível salvar a pesagem.',
+      deleteTitle: 'Excluir Registro',
+      deleteMsg: 'Deseja remover esta pesagem do histórico?',
+      removeBtn: 'Remover',
+    },
+    exercises: {
+      headerTitle: 'Exercícios',
+      catalogCount: (count) => `${count} no catálogo`,
+      exerciseCount: (count) => (count === 1 ? '1 exercício' : `${count} exercícios`),
+      searchInGroup: (group) => `Buscar em ${group}...`,
+      searchAll: 'Buscar em todos os exercícios...',
+      targetLabel: (muscle) => `Alvo: ${muscle}`,
+      emptyFiltered: 'Nenhum exercício encontrado com os filtros atuais.',
+      clearEquipmentFilter: 'Limpar filtro de equipamento',
+      editModalTitle: 'Editar Exercício',
+      nameLabel: 'NOME DO EXERCÍCIO',
+      namePlaceholder: 'Ex: Supino Reto',
+      muscleGroupLabel: 'GRUPO MUSCULAR',
+      equipmentLabel: 'EQUIPAMENTO',
+      nameBlankMsg: 'O nome do exercício não pode ficar em branco.',
+      updateErrorMsg: 'Não foi possível atualizar o exercício.',
+      deleteTitle: 'Excluir Exercício',
+      deleteMsg: (name) => `Tem certeza que deseja apagar "${name}"?`,
+      deleteErrorFallback: 'Erro ao excluir.',
+    },
+    addToRoutine: {
+      headerTitle: 'Adicionar à Rotina',
+      availableCount: (count) =>
+        count === 1 ? '1 exercício disponível' : `${count} exercícios disponíveis`,
+      newBtn: 'Novo',
+      searchPlaceholder: 'Buscar exercício por nome ou músculo...',
+      alreadyInRoutine: 'Já na rotina',
+      setsLabel: 'SÉRIES',
+      repsLabel: 'REPS',
+      restLabel: 'DESCANSO (S)',
+      confirmAdd: (count) =>
+        count === 1 ? 'Adicionar 1 Exercício' : `Adicionar ${count} Exercícios`,
+      addErrorMsg: 'Não foi possível adicionar os exercícios selecionados.',
+    },
+    workoutHistory: {
+      setTypeLabels: {
+        normal: 'Normal',
+        warmup: 'Aquec.',
+        dropset: 'Drop',
+        failure: 'Falha',
+      },
+      minOneSetMsg:
+        'A sessão precisa ter pelo menos uma série. Para apagar o treino completo, use o botão de lixeira no topo.',
+      saveSuccessTitle: 'Alterações Salvas',
+      saveSuccessMsg: 'Os registros deste treino foram atualizados.',
+      saveErrorMsg: 'Não foi possível salvar as alterações.',
+      deleteTitle: 'Excluir Treino',
+      deleteMsg:
+        'Deseja apagar permanentemente esta sessão do histórico? Esta ação não pode ser desfeita.',
+      deleteErrorMsg: 'Não foi possível excluir a sessão.',
+      sessionNotFound: 'Sessão não encontrada.',
+      backBtn: 'Voltar',
+      headerTitleFallback: 'Detalhes do Treino',
+      kpiDuration: 'DURAÇÃO',
+      kpiVolume: 'VOLUME',
+      kpiWorkingSets: 'SÉRIES VÁLIDAS',
+      legendTitle: 'Toque na tag da série para alterar:',
+      colType: 'TIPO',
+      colReps: 'REPS',
+    },
+    progress: {
+      headerTitle: 'Progresso',
+      exercisesWithHistory: (count) =>
+        count === 1 ? '1 exercício com histórico' : `${count} exercícios com histórico`,
+      emptyTitle: 'Nenhum dado de treino ainda',
+      emptySubtitle:
+        'Inicie e conclua uma sessão de treino na aba Treinos para desbloquear os gráficos de carga, 1RM estimado e volume.',
+      exerciseFallback: 'Exercício',
+      selectedExerciseEyebrow: 'EXERCÍCIO SELECIONADO',
+      sessionsRecorded: (count) =>
+        count === 1 ? '1 sessão registrada' : `${count} sessões registradas`,
+      tabMaxWeight: 'Carga Máx.',
+      tabEstimated1Rm: '1RM Est.',
+      tabVolume: 'Volume',
+      chartTitleMaxWeight: 'Carga Máxima',
+      chartTitle1Rm: (formulaLabel) => `1RM Estimado (${formulaLabel})`,
+      chartTitleVolume: 'Volume Total da Sessão',
+      kpiMaxPr: 'PR MÁXIMO',
+      kpiMaxVol: 'VOL. MÁX',
+      historySectionTitle: 'HISTÓRICO DE SESSÕES',
+      growthSinceStart: (pct) => `${pct > 0 ? '+' : ''}${pct}% desde o início`,
+      historyEntryMeta: (est1Rm, volume, unit) =>
+        `1RM est.: ${est1Rm} ${unit} • Volume: ${volume} ${unit}`,
+      pickerTitle: 'Selecionar Exercício',
+      pickerSearchPlaceholder: 'Buscar exercício com histórico...',
+      sessionCountShort: (count) => (count === 1 ? '1 sessão' : `${count} sessões`),
+      chartSetsCount: (count) => (count === 1 ? '1 série' : `${count} séries`),
+      chartEmptyTitle: 'Sem registros para este exercício',
+      chartEmptySubtitle:
+        'Conclua pelo menos uma sessão com este exercício para acompanhar sua evolução.',
+      chartSinglePointHint:
+        'Registre mais uma sessão deste exercício para traçar a linha de evolução.',
+    },
+    progression: {
+      headerTitle: 'Estatísticas & Evolução',
+      headerSubtitle: 'Análises do GymTracker',
+      periodLabels: {
+        '1M': '1M',
+        '3M': '3M',
+        '1A': '1A',
+        Geral: 'Geral',
+      },
+      allExercisesLabel: 'Todos (Visão Geral)',
+      allExercisesSubtitle: 'Métricas consolidadas de todos os treinos',
+      kpiMaxWeightAll: 'MAIOR CARGA GERAL',
+      kpiMaxWeight: 'CARGA MÁXIMA',
+      kpiEstimated1Rm: '1RM ESTIMADO',
+      kpiTotalVolume: 'VOLUME TOTAL',
+      kpiSetsWorkouts: 'SÉRIES / TREINOS',
+      historyTitleAll: 'Histórico Geral Unificado',
+      historyTitleExercise: 'Histórico do Exercício',
+      emptyText: 'Nenhum treino registrado para o período e exercício selecionados.',
+      freeWorkoutFallback: 'Treino Livre',
+      filterModalTitle: 'Filtrar Exercício',
+      searchPlaceholder: 'Pesquisar exercício ou categoria...',
+      viewLabel: 'VISUALIZAÇÃO:',
+      sortCategories: 'Categorias',
+      noCategoriesFound: 'Nenhuma categoria encontrada.',
+    },
+    editRoutineExercise: {
+      title: 'Editar Exercício',
+      setsLabel: 'SÉRIES',
+      repsLabel: 'REPETIÇÕES',
+      restLabel: 'DESCANSO (SEGUNDOS)',
+      cancel: 'Cancelar',
+      save: 'Salvar',
+    },
+    exerciseDetail: {
+      tabOverview: 'VISÃO GERAL',
+      tabInstructions: 'INSTRUÇÕES',
+      musclesSection: 'MÚSCULOS',
+      primaryBadge: 'PRIMÁRIO',
+      summarySection: 'RESUMO',
+      defaultSummary:
+        'Execute o movimento com amplitude completa e controle na fase excêntrica.',
+      defaultInstructions:
+        '1. Posicione-se com postura estável e escápulas encaixadas.\n2. Execute a fase concêntrica com controle.\n3. Retorne devagar mantendo tensão no músculo alvo.',
+    },
+    plateCalculator: {
+      title: 'Calculadora de Anilhas',
+      subtitle: 'Montagem simétrica por lado da barra',
+      targetLabel: (unit) => `CARGA TOTAL ALVO (${unit})`,
+      barWeightLabel: 'PESO DA BARRA',
+      barPresetLabel: (label) => label,
+      perSideTitle: 'MONTAGEM EM CADA LADO',
+      perSideBadge: (weight, unit) => `${weight} ${unit} / lado`,
+      belowBarMessage: (barWeight, unit) => `Carga menor que a barra (${barWeight} ${unit})`,
+      barOnlyMessage: 'Apenas a barra (sem anilhas)',
+      remainderWarning: (achieved, remainder, unit) =>
+        `Carga atingida: ${achieved} ${unit} (diferença de ${remainder} ${unit} com as anilhas selecionadas)`,
+      availablePlatesLabel: 'ANILHAS DISPONÍVEIS (TOQUE PARA ATIVAR/DESATIVAR)',
+      applyWeightBtn: (weight, unit) => `Aplicar ${weight} ${unit} na Série`,
+      close: 'Fechar',
+    },
+    oneRmEquations: {
+      epley: 'carga × (1 + reps ÷ 30)',
+      brzycki: 'carga × 36 ÷ (37 − repetições)',
+      lander: '(100 × carga) ÷ (101,3 − 2,67123 × repetições)',
+    },
+    exerciseErrors: {
+      linkedToRoutine:
+        'Este exercício está vinculado a uma rotina de treino ativa. Remova-o da rotina antes de excluir.',
+      deleteDbError: 'Erro de banco de dados ao excluir exercício.',
+    },
   },
   en: {
     tabs: {
@@ -509,9 +1098,460 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       restDoneTitle: 'Rest complete! 💪',
       restDoneBody: 'Time to get back for your next set.',
     },
+    common: {
+      cancel: 'Cancel',
+      delete: 'Delete',
+      save: 'Save',
+      close: 'Close',
+      errorTitle: 'Error',
+      attentionTitle: 'Attention',
+      successTitle: 'Success',
+      all: 'All',
+      ok: 'OK',
+    },
+    notFound: {
+      headerTitle: 'Page not found',
+      title: 'This screen does not exist.',
+      backHome: 'Go back home',
+    },
+    categories: {
+      Peito: 'Chest',
+      Costas: 'Back',
+      Ombros: 'Shoulders',
+      Bíceps: 'Biceps',
+      Tríceps: 'Triceps',
+      Quadríceps: 'Quads',
+      Glúteos: 'Glutes',
+      Posteriores: 'Hamstrings',
+      Abdômen: 'Abs',
+      Adutores: 'Adductors',
+      Abdutores: 'Abductors',
+      Panturrilhas: 'Calves',
+      Trapézio: 'Traps',
+      Antebraços: 'Forearms',
+      Oblíquos: 'Obliques',
+      Lombar: 'Lower Back',
+      Cardio: 'Cardio',
+      Pernas: 'Legs',
+      Outro: 'Other',
+      Geral: 'General',
+    },
+    equipments: {
+      Barra: 'Barbell',
+      Halteres: 'Dumbbells',
+      Máquina: 'Machine',
+      Polia: 'Cable',
+      'Peso Corporal': 'Bodyweight',
+      Smith: 'Smith Machine',
+      Kettlebell: 'Kettlebell',
+      Cardio: 'Cardio',
+      Livre: 'Free Weight',
+    },
+    dbError: {
+      storageUnavailableMsg: 'Storage is unavailable to export diagnostics.',
+      shareDbDialogTitle: 'Export Raw SQLite Database (GymTracker)',
+      shareDiagDialogTitle: 'Export GymTracker Diagnostics',
+      diagSavedTitle: 'Diagnostics Saved',
+      diagSavedMsg: (uri) => `File saved to: ${uri}`,
+      exportErrorMsg: 'Could not export the diagnostic file.',
+      title: 'Could not open your data',
+      subtitle:
+        'An error occurred while initializing or migrating the local database. Your original data was preserved by the transaction.',
+      technicalDetail: 'TECHNICAL DETAIL',
+      retry: 'Try again',
+      exportBtn: 'Export database / diagnostics',
+    },
+    routines: {
+      headerTitle: 'My Workout Routines',
+      deleteTitle: 'Delete Workout',
+      deleteMsg: (name) => `Do you want to delete the routine "${name}"?`,
+      emptyExercises: 'No exercises linked.',
+      exercisesBtn: 'Exercises',
+      startBtn: 'Start',
+      emptyList: 'No routines created yet.',
+    },
+    createRoutine: {
+      headerTitle: 'New Workout',
+      nameLabel: 'WORKOUT NAME',
+      namePlaceholder: 'e.g. Workout A - Chest & Triceps',
+      descLabel: 'DESCRIPTION (OPTIONAL)',
+      descPlaceholder: 'e.g. Hypertrophy focus with 60s rest',
+      submitBtn: 'Create Workout',
+      nameRequiredMsg: 'Please enter a workout name.',
+      createdMsg: 'Workout created successfully!',
+      saveErrorTitle: 'Save Error',
+    },
+    createExercise: {
+      headerTitle: 'New Exercise',
+      nameLabel: 'EXERCISE NAME',
+      namePlaceholder: 'e.g. 45° Leg Press',
+      categoryLabel: 'CATEGORY',
+      submitBtn: 'Create Exercise',
+      nameRequiredMsg: 'Please enter an exercise name.',
+      createdMsg: 'Exercise created successfully!',
+      saveErrorTitle: 'Save Error',
+    },
+    dataBackup: {
+      backSettings: 'Settings',
+      pageTitle: 'Data & backup',
+      backupSection: 'Back up',
+      exportRowTitle: 'Export backup (JSON)',
+      importSection: 'Import data',
+      importRowTitle: 'Import backup (JSON)',
+      importOtherTitle: 'Import from another app',
+      importOtherSub: 'FitNotes, Strong, Hevy, or Apple Health',
+      resetRowTitle: 'Reset everything',
+      storageErrorTitle: 'Storage Error',
+      storageErrorMsg: 'Could not access the device storage folder.',
+      exportDialogTitle: 'Export GymTracker Backup',
+      backupCreatedTitle: 'Backup Created',
+      backupCreatedMsg: (uri) => `File saved to: ${uri}`,
+      exportErrorMsg: 'Could not generate the backup file.',
+      restoreConfirmTitle: 'Restore Backup',
+      restoreConfirmMsg:
+        'Importing will replace your current exercises, routines, and history. An automatic safety backup of your current state will be saved before restoring. Do you want to continue?',
+      restoreConfirmBtn: 'Restore',
+      restoreCancelledTitle: 'Restore Cancelled',
+      safetyBackupErrorMsg:
+        'Could not create the safety backup file before restoring. Your current data has not been changed.',
+      restoreSuccessTitle: 'Backup Restored',
+      restoreSuccessMsg: (uri) =>
+        `Your data has been restored successfully.\n\nSafety backup saved to:\n${uri}`,
+      importErrorTitle: 'Import Error',
+      invalidFormatMsg: 'The selected file does not contain a valid backup format.',
+      readErrorMsg: 'Failed to read the selected backup JSON file.',
+      resetConfirmTitle: 'Reset Everything',
+      resetConfirmMsg:
+        'Are you sure you want to delete ALL exercises, workouts, and history from the app? This action cannot be undone.',
+      resetConfirmBtn: 'Delete All Data',
+      resetSuccessTitle: 'Database Cleared',
+      resetSuccessMsg: 'All data has been deleted.',
+      resetErrorMsg: 'Failed to reset data.',
+      comingSoonTitle: 'Coming Soon',
+      comingSoonMsg: 'Direct import from other apps will be available in future versions.',
+    },
+    history: {
+      headerTitle: 'Workout History',
+      completedWorkoutFallback: 'Completed Workout',
+      setPrefix: 'Set',
+      noLogs: 'No weight logs saved in this session.',
+      emptyList: 'No completed workouts yet.',
+    },
+    bodyWeight: {
+      headerTitle: 'Body Weight',
+      formTitle: 'LOG WEIGH-IN',
+      addBtn: 'Log',
+      notesPlaceholder: 'Optional note (e.g. Fasted, Post-workout)',
+      kpiCurrent: 'CURRENT',
+      kpiDelta: 'CHANGE',
+      kpiMinMax: 'MIN / MAX',
+      chartTitle: (unit) => `Body Weight History (${unit})`,
+      historySectionTitle: 'WEIGH-IN HISTORY',
+      emptyText: 'No weigh-ins logged yet. Add your weight above to track progress.',
+      invalidValueTitle: 'Invalid Value',
+      invalidValueMsg: (unit) => `Enter a valid weight in ${unit}.`,
+      saveErrorMsg: 'Could not save the weigh-in.',
+      deleteTitle: 'Delete Entry',
+      deleteMsg: 'Remove this weigh-in from history?',
+      removeBtn: 'Remove',
+    },
+    exercises: {
+      headerTitle: 'Exercises',
+      catalogCount: (count) => `${count} in catalog`,
+      exerciseCount: (count) => (count === 1 ? '1 exercise' : `${count} exercises`),
+      searchInGroup: (group) => `Search in ${group}...`,
+      searchAll: 'Search all exercises...',
+      targetLabel: (muscle) => `Target: ${muscle}`,
+      emptyFiltered: 'No exercises found with the current filters.',
+      clearEquipmentFilter: 'Clear equipment filter',
+      editModalTitle: 'Edit Exercise',
+      nameLabel: 'EXERCISE NAME',
+      namePlaceholder: 'e.g. Barbell Bench Press',
+      muscleGroupLabel: 'MUSCLE GROUP',
+      equipmentLabel: 'EQUIPMENT',
+      nameBlankMsg: 'Exercise name cannot be blank.',
+      updateErrorMsg: 'Could not update the exercise.',
+      deleteTitle: 'Delete Exercise',
+      deleteMsg: (name) => `Are you sure you want to delete "${name}"?`,
+      deleteErrorFallback: 'Error deleting exercise.',
+    },
+    addToRoutine: {
+      headerTitle: 'Add to Routine',
+      availableCount: (count) =>
+        count === 1 ? '1 exercise available' : `${count} exercises available`,
+      newBtn: 'New',
+      searchPlaceholder: 'Search exercise by name or muscle...',
+      alreadyInRoutine: 'Already in routine',
+      setsLabel: 'SETS',
+      repsLabel: 'REPS',
+      restLabel: 'REST (S)',
+      confirmAdd: (count) => (count === 1 ? 'Add 1 Exercise' : `Add ${count} Exercises`),
+      addErrorMsg: 'Could not add the selected exercises.',
+    },
+    workoutHistory: {
+      setTypeLabels: {
+        normal: 'Normal',
+        warmup: 'Warm-up',
+        dropset: 'Drop',
+        failure: 'Failure',
+      },
+      minOneSetMsg:
+        'The session must have at least one set. To delete the entire workout, use the trash button at the top.',
+      saveSuccessTitle: 'Changes Saved',
+      saveSuccessMsg: 'The logs for this workout have been updated.',
+      saveErrorMsg: 'Could not save the changes.',
+      deleteTitle: 'Delete Workout',
+      deleteMsg: 'Permanently delete this session from history? This action cannot be undone.',
+      deleteErrorMsg: 'Could not delete the session.',
+      sessionNotFound: 'Session not found.',
+      backBtn: 'Back',
+      headerTitleFallback: 'Workout Details',
+      kpiDuration: 'DURATION',
+      kpiVolume: 'VOLUME',
+      kpiWorkingSets: 'WORKING SETS',
+      legendTitle: 'Tap the set tag to change it:',
+      colType: 'TYPE',
+      colReps: 'REPS',
+    },
+    progress: {
+      headerTitle: 'Progress',
+      exercisesWithHistory: (count) =>
+        count === 1 ? '1 exercise with history' : `${count} exercises with history`,
+      emptyTitle: 'No workout data yet',
+      emptySubtitle:
+        'Start and finish a workout session on the Workouts tab to unlock weight, estimated 1RM, and volume charts.',
+      exerciseFallback: 'Exercise',
+      selectedExerciseEyebrow: 'SELECTED EXERCISE',
+      sessionsRecorded: (count) =>
+        count === 1 ? '1 session logged' : `${count} sessions logged`,
+      tabMaxWeight: 'Max Weight',
+      tabEstimated1Rm: 'Est. 1RM',
+      tabVolume: 'Volume',
+      chartTitleMaxWeight: 'Max Weight',
+      chartTitle1Rm: (formulaLabel) => `Estimated 1RM (${formulaLabel})`,
+      chartTitleVolume: 'Total Session Volume',
+      kpiMaxPr: 'MAX PR',
+      kpiMaxVol: 'MAX VOL.',
+      historySectionTitle: 'SESSION HISTORY',
+      growthSinceStart: (pct) => `${pct > 0 ? '+' : ''}${pct}% since start`,
+      historyEntryMeta: (est1Rm, volume, unit) =>
+        `Est. 1RM: ${est1Rm} ${unit} • Volume: ${volume} ${unit}`,
+      pickerTitle: 'Select Exercise',
+      pickerSearchPlaceholder: 'Search exercise with history...',
+      sessionCountShort: (count) => (count === 1 ? '1 session' : `${count} sessions`),
+      chartSetsCount: (count) => (count === 1 ? '1 set' : `${count} sets`),
+      chartEmptyTitle: 'No records for this exercise',
+      chartEmptySubtitle:
+        'Finish at least one session with this exercise to track your progress.',
+      chartSinglePointHint: 'Log one more session for this exercise to draw the trend line.',
+    },
+    progression: {
+      headerTitle: 'Stats & Progression',
+      headerSubtitle: 'GymTracker Analytics',
+      periodLabels: {
+        '1M': '1M',
+        '3M': '3M',
+        '1A': '1Y',
+        Geral: 'All',
+      },
+      allExercisesLabel: 'All (Overview)',
+      allExercisesSubtitle: 'Consolidated metrics across all workouts',
+      kpiMaxWeightAll: 'OVERALL MAX WEIGHT',
+      kpiMaxWeight: 'MAX WEIGHT',
+      kpiEstimated1Rm: 'ESTIMATED 1RM',
+      kpiTotalVolume: 'TOTAL VOLUME',
+      kpiSetsWorkouts: 'SETS / WORKOUTS',
+      historyTitleAll: 'Unified Workout History',
+      historyTitleExercise: 'Exercise History',
+      emptyText: 'No workouts logged for the selected period and exercise.',
+      freeWorkoutFallback: 'Free Workout',
+      filterModalTitle: 'Filter Exercise',
+      searchPlaceholder: 'Search exercise or category...',
+      viewLabel: 'VIEW:',
+      sortCategories: 'Categories',
+      noCategoriesFound: 'No categories found.',
+    },
+    editRoutineExercise: {
+      title: 'Edit Exercise',
+      setsLabel: 'SETS',
+      repsLabel: 'REPS',
+      restLabel: 'REST (SECONDS)',
+      cancel: 'Cancel',
+      save: 'Save',
+    },
+    exerciseDetail: {
+      tabOverview: 'OVERVIEW',
+      tabInstructions: 'INSTRUCTIONS',
+      musclesSection: 'MUSCLES',
+      primaryBadge: 'PRIMARY',
+      summarySection: 'SUMMARY',
+      defaultSummary:
+        'Perform the movement with full range of motion and control on the eccentric phase.',
+      defaultInstructions:
+        '1. Set up with a stable posture and retracted scapulae.\n2. Perform the concentric phase with control.\n3. Return slowly while keeping tension on the target muscle.',
+    },
+    plateCalculator: {
+      title: 'Plate Calculator',
+      subtitle: 'Symmetric plate setup per side of the bar',
+      targetLabel: (unit) => `TARGET TOTAL WEIGHT (${unit})`,
+      barWeightLabel: 'BAR WEIGHT',
+      barPresetLabel: (label) =>
+        label
+          .replace(/\(Olímpica\)/g, '(Olympic)')
+          .replace(/\(Técnica\)/g, '(Technique)')
+          .replace(/\(Reta\)/g, '(Straight)')
+          .replace(/\(Barra W\)/g, '(EZ Bar)')
+          .replace(/\(Sem barra\)/g, '(No bar)'),
+      perSideTitle: 'SETUP PER SIDE',
+      perSideBadge: (weight, unit) => `${weight} ${unit} / side`,
+      belowBarMessage: (barWeight, unit) =>
+        `Target is below bar weight (${barWeight} ${unit})`,
+      barOnlyMessage: 'Bar only (no plates)',
+      remainderWarning: (achieved, remainder, unit) =>
+        `Achieved weight: ${achieved} ${unit} (${remainder} ${unit} short with selected plates)`,
+      availablePlatesLabel: 'AVAILABLE PLATES (TAP TO TOGGLE)',
+      applyWeightBtn: (weight, unit) => `Apply ${weight} ${unit} to Set`,
+      close: 'Close',
+    },
+    oneRmEquations: {
+      epley: 'weight × (1 + reps ÷ 30)',
+      brzycki: 'weight × 36 ÷ (37 − reps)',
+      lander: '(100 × weight) ÷ (101.3 − 2.67123 × reps)',
+    },
+    exerciseErrors: {
+      linkedToRoutine:
+        'This exercise is linked to an active workout routine. Remove it from the routine before deleting.',
+      deleteDbError: 'Database error while deleting exercise.',
+    },
   },
 };
 
 export const getTranslations = (lang?: string | null): TranslationDictionary => {
   return TRANSLATIONS[normalizeLanguage(lang)];
 };
+
+export const translateCategory = (category: string, lang?: string | null): string => {
+  const dict = getTranslations(lang);
+  return Object.prototype.hasOwnProperty.call(dict.categories, category)
+    ? dict.categories[category]
+    : category;
+};
+
+export const translateEquipment = (equipment: string, lang?: string | null): string => {
+  const dict = getTranslations(lang);
+  return Object.prototype.hasOwnProperty.call(dict.equipments, equipment)
+    ? dict.equipments[equipment]
+    : equipment;
+};
+
+const BACKUP_ERROR_MESSAGES_EN: Record<string, string> = {
+  'O arquivo JSON não contém um objeto de backup válido.':
+    'The JSON file does not contain a valid backup object.',
+  'A versão do arquivo de backup é inválida ou está ausente.':
+    'The backup file version is invalid or missing.',
+  'Este backup foi criado por uma versão mais nova do app':
+    'This backup was created by a newer version of the app.',
+  'A data de exportação do backup é inválida.': 'The backup export date is invalid.',
+  'O backup precisa conter uma lista válida de exercícios.':
+    'The backup must contain a valid list of exercises.',
+  'Existem exercícios com campos obrigatórios inválidos no arquivo.':
+    'There are exercises with invalid required fields in the file.',
+  'A lista de rotinas do backup está corrompida.': 'The backup routines list is corrupted.',
+  'Existem rotinas inválidas no arquivo de backup.':
+    'There are invalid routines in the backup file.',
+  'A lista de exercícios das rotinas está corrompida.':
+    'The routine exercises list is corrupted.',
+  'Existem vínculos de rotina inválidos no arquivo de backup.':
+    'There are invalid routine links in the backup file.',
+  'O histórico de sessões do backup está corrompido.':
+    'The backup session history is corrupted.',
+  'Existem sessões de treino inválidas no backup.':
+    'There are invalid workout sessions in the backup.',
+  'Existem sessões de treino com ID ou data inválida no backup.':
+    'There are workout sessions with an invalid ID or date in the backup.',
+  'Os registros de séries do backup estão corrompidos.':
+    'The backup set records are corrupted.',
+  'Existem séries inválidas no arquivo de backup.':
+    'There are invalid sets in the backup file.',
+  'Os registros de peso corporal estão corrompidos.': 'The body weight records are corrupted.',
+  'Existem registros de peso corporal inválidos no backup.':
+    'There are invalid body weight records in the backup.',
+  'Existem registros de peso corporal com data ou valor inválido no backup.':
+    'There are body weight records with an invalid date or value in the backup.',
+  'Falha na integridade referencial dos dados importados (PRAGMA foreign_key_check).':
+    'Referential integrity check failed for the imported data (PRAGMA foreign_key_check).',
+  'Falha ao gravar os dados do backup. Seus dados anteriores foram preservados.':
+    'Failed to write backup data. Your previous data has been preserved.',
+};
+
+const BACKUP_ERROR_PATTERNS_EN: [RegExp, (match: RegExpMatchArray) => string][] = [
+  [
+    /^Existem exercícios com ID duplicado \((.+)\) no arquivo de backup\.$/,
+    (m) => `There are exercises with duplicate ID (${m[1] ?? ''}) in the backup file.`,
+  ],
+  [
+    /^Existem rotinas com ID duplicado \((.+)\) no arquivo de backup\.$/,
+    (m) => `There are routines with duplicate ID (${m[1] ?? ''}) in the backup file.`,
+  ],
+  [
+    /^Existem vínculos de rotina com ID duplicado \((.+)\) no backup\.$/,
+    (m) => `There are routine links with duplicate ID (${m[1] ?? ''}) in the backup.`,
+  ],
+  [
+    /^Vínculo de rotina \((.+)\) referencia uma rotina inexistente \((.+)\)\.$/,
+    (m) => `Routine link (${m[1] ?? ''}) references a non-existent routine (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Vínculo de rotina \((.+)\) referencia um exercício inexistente \((.+)\)\.$/,
+    (m) => `Routine link (${m[1] ?? ''}) references a non-existent exercise (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Existem sessões de treino com ID duplicado \((.+)\) no backup\.$/,
+    (m) => `There are workout sessions with duplicate ID (${m[1] ?? ''}) in the backup.`,
+  ],
+  [
+    /^A sessão de treino \((.+)\) referencia uma rotina inexistente \((.+)\)\.$/,
+    (m) =>
+      `Workout session (${m[1] ?? ''}) references a non-existent routine (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Existem séries com ID duplicado \((.+)\) no arquivo de backup\.$/,
+    (m) => `There are sets with duplicate ID (${m[1] ?? ''}) in the backup file.`,
+  ],
+  [
+    /^A série \((.+)\) pertence a uma sessão inexistente \((.+)\)\.$/,
+    (m) => `Set (${m[1] ?? ''}) belongs to a non-existent session (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Número de série inválido \((.+)\) no registro (.+)\.$/,
+    (m) => `Invalid set number (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+  [
+    /^Repetições negativas \((.+)\) no registro (.+)\.$/,
+    (m) => `Negative reps (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+  [
+    /^Carga negativa \((.+)\) no registro (.+)\.$/,
+    (m) => `Negative weight (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+  [
+    /^Existem registros de peso corporal com ID duplicado \((.+)\) no backup\.$/,
+    (m) => `There are body weight records with duplicate ID (${m[1] ?? ''}) in the backup.`,
+  ],
+  [
+    /^Peso corporal negativo \((.+)\) no registro (.+)\.$/,
+    (m) => `Negative body weight (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+];
+
+export function translateBackupError(error: string, language: AppLanguage): string {
+  if (language !== 'en') return error;
+  if (Object.prototype.hasOwnProperty.call(BACKUP_ERROR_MESSAGES_EN, error)) {
+    return BACKUP_ERROR_MESSAGES_EN[error];
+  }
+  for (const [pattern, format] of BACKUP_ERROR_PATTERNS_EN) {
+    const match = error.match(pattern);
+    if (match) return format(match);
+  }
+  return error;
+}

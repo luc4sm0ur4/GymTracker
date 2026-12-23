@@ -1225,7 +1225,13 @@ export const localDbService = {
   },
 
   // --- EXCLUIR EXERCÍCIO COM VALIDAÇÃO ---
-  deleteExercise: (id: number): { success: boolean; message?: string } => {
+  deleteExercise: (
+    id: number
+  ): {
+    success: boolean;
+    message?: string;
+    errorCode?: 'LINKED_TO_ROUTINE' | 'DB_ERROR';
+  } => {
     try {
       const inRoutine = db.getFirstSync<{ count: number }>(
         'SELECT COUNT(*) as count FROM routine_exercises WHERE exercise_id = ?;',
@@ -1235,6 +1241,7 @@ export const localDbService = {
       if (inRoutine && inRoutine.count > 0) {
         return {
           success: false,
+          errorCode: 'LINKED_TO_ROUTINE',
           message:
             'Este exercício está vinculado a uma rotina de treino ativa. Remova-o da rotina antes de excluir.',
         };
@@ -1244,7 +1251,11 @@ export const localDbService = {
       return { success: true };
     } catch (err) {
       console.error('Erro ao deletar exercício:', err);
-      return { success: false, message: 'Erro de banco de dados ao excluir exercício.' };
+      return {
+        success: false,
+        errorCode: 'DB_ERROR',
+        message: 'Erro de banco de dados ao excluir exercício.',
+      };
     }
   },
 

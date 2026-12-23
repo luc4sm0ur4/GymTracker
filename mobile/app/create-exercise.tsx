@@ -11,6 +11,8 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService } from '../src/services/localDbService';
+import { translateCategory } from '../src/i18n/translations';
+import { useTranslations } from '../src/i18n/useTranslations';
 
 const CATEGORIES: string[] = [
   'Peito',
@@ -26,6 +28,7 @@ const CATEGORIES: string[] = [
 
 export default function CreateExerciseScreen() {
   const router = useRouter();
+  const { t, language } = useTranslations();
   const [name, setName] = useState<string>('');
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
 
@@ -33,19 +36,19 @@ export default function CreateExerciseScreen() {
     const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert('Atenção', 'Por favor, informe o nome do exercício.');
+      Alert.alert(t.common.attentionTitle, t.createExercise.nameRequiredMsg);
       return;
     }
 
     try {
       localDbService.createExercise(trimmedName, category);
-      Alert.alert('Sucesso', 'Exercício cadastrado com sucesso!', [
-        { text: 'OK', onPress: () => router.back() },
+      Alert.alert(t.common.successTitle, t.createExercise.createdMsg, [
+        { text: t.common.ok, onPress: () => router.back() },
       ]);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       console.error('Erro ao salvar exercício:', error);
-      Alert.alert('Erro ao Salvar', message);
+      Alert.alert(t.createExercise.saveErrorTitle, message);
     }
   };
 
@@ -55,23 +58,23 @@ export default function CreateExerciseScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="close" size={32} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Novo Exercício</Text>
+        <Text style={styles.headerTitle}>{t.createExercise.headerTitle}</Text>
         <TouchableOpacity onPress={handleSave}>
-          <Text style={styles.saveText}>Salvar</Text>
+          <Text style={styles.saveText}>{t.common.save}</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.label}>NOME DO EXERCÍCIO</Text>
+        <Text style={styles.label}>{t.createExercise.nameLabel}</Text>
         <TextInput
           style={styles.input}
-          placeholder="Ex: Leg Press 45°"
+          placeholder={t.createExercise.namePlaceholder}
           placeholderTextColor="#555555"
           value={name}
           onChangeText={setName}
         />
 
-        <Text style={[styles.label, { marginTop: 24 }]}>CATEGORIA</Text>
+        <Text style={[styles.label, { marginTop: 24 }]}>{t.createExercise.categoryLabel}</Text>
         <View style={styles.categoryContainer}>
           {CATEGORIES.map((cat) => (
             <TouchableOpacity
@@ -82,14 +85,14 @@ export default function CreateExerciseScreen() {
               <Text
                 style={[styles.categoryText, category === cat && styles.categoryTextActive]}
               >
-                {cat}
+                {translateCategory(cat, language)}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
         <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-          <Text style={styles.saveButtonText}>Criar Exercício</Text>
+          <Text style={styles.saveButtonText}>{t.createExercise.submitBtn}</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

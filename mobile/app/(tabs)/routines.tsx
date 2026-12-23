@@ -12,9 +12,11 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService, Routine } from '../../src/services/localDbService';
+import { useTranslations } from '../../src/i18n/useTranslations';
 
 export default function RoutinesTabScreen() {
   const router = useRouter();
+  const { t } = useTranslations();
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,10 +40,10 @@ export default function RoutinesTabScreen() {
   );
 
   const handleDeleteRoutine = (id: number, name: string) => {
-    Alert.alert('Excluir Treino', `Deseja apagar a rotina "${name}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t.routines.deleteTitle, t.routines.deleteMsg(name), [
+      { text: t.common.cancel, style: 'cancel' },
       {
-        text: 'Excluir',
+        text: t.common.delete,
         style: 'destructive',
         onPress: () => {
           localDbService.deleteRoutine(id);
@@ -87,7 +89,7 @@ export default function RoutinesTabScreen() {
             ))}
           </View>
         ) : (
-          <Text style={styles.emptyExercisesText}>Nenhum exercício vinculado.</Text>
+          <Text style={styles.emptyExercisesText}>{t.routines.emptyExercises}</Text>
         )}
 
         {/* Linha de Botões */}
@@ -97,7 +99,7 @@ export default function RoutinesTabScreen() {
             onPress={() => router.push(`/add-to-routine/${item.id}`)}
           >
             <Ionicons name="add" size={18} color="#00ff00" />
-            <Text style={styles.addExBtnText}>Exercícios</Text>
+            <Text style={styles.addExBtnText}>{t.routines.exercisesBtn}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -105,7 +107,7 @@ export default function RoutinesTabScreen() {
             onPress={() => router.push(`/workout/${item.id}`)}
           >
             <Ionicons name="play" size={15} color="#000000" />
-            <Text style={styles.startBtnText}>Iniciar</Text>
+            <Text style={styles.startBtnText}>{t.routines.startBtn}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -115,7 +117,7 @@ export default function RoutinesTabScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Minhas Rotinas de Treino</Text>
+        <Text style={styles.headerTitle}>{t.routines.headerTitle}</Text>
       </View>
 
       {loading ? (
@@ -126,9 +128,7 @@ export default function RoutinesTabScreen() {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>Nenhuma rotina cadastrada ainda.</Text>
-          }
+          ListEmptyComponent={<Text style={styles.emptyText}>{t.routines.emptyList}</Text>}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

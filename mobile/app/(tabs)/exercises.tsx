@@ -20,6 +20,8 @@ import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from '../../src/data/defaultExer
 import { MuscleGroupIcon } from '../../src/components/MuscleGroupIcon';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
+import { translateCategory, translateEquipment } from '../../src/i18n/translations';
+import { useTranslations } from '../../src/i18n/useTranslations';
 
 interface MuscleGroupSummary {
   category: string;
@@ -35,6 +37,7 @@ const normalizeText = (text: string) =>
 
 export default function ExercisesTabScreen() {
   const router = useRouter();
+  const { t, language } = useTranslations();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -126,11 +129,11 @@ export default function ExercisesTabScreen() {
       if (!query) return true;
 
       const haystack = normalizeText(
-        `${ex.name} ${ex.category} ${exEquipment} ${ex.target_muscle || ''}`
+        `${ex.name} ${ex.category} ${translateCategory(ex.category, language)} ${exEquipment} ${translateEquipment(exEquipment, language)} ${ex.target_muscle || ''}`
       );
       return haystack.includes(query);
     });
-  }, [exercises, selectedGroup, selectedEquipment, searchQuery]);
+  }, [exercises, selectedGroup, selectedEquipment, searchQuery, language]);
 
   const handleSelectGroup = (category: string) => {
     setSelectedGroup(category);
@@ -164,7 +167,7 @@ export default function ExercisesTabScreen() {
   const handleSaveEdit = () => {
     if (!editingExercise) return;
     if (!editName.trim()) {
-      Alert.alert('Atenção', 'O nome do exercício não pode ficar em branco.');
+      Alert.alert(t.common.attentionTitle, t.exercises.nameBlankMsg);
       return;
     }
 
@@ -178,22 +181,28 @@ export default function ExercisesTabScreen() {
       setEditingExercise(null);
       fetchExercises();
     } else {
-      Alert.alert('Erro', 'Não foi possível atualizar o exercício.');
+      Alert.alert(t.common.errorTitle, t.exercises.updateErrorMsg);
     }
   };
 
   const handleDelete = (item: Exercise) => {
-    Alert.alert('Excluir Exercício', `Tem certeza que deseja apagar "${item.name}"?`, [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t.exercises.deleteTitle, t.exercises.deleteMsg(item.name), [
+      { text: t.common.cancel, style: 'cancel' },
       {
-        text: 'Excluir',
+        text: t.common.delete,
         style: 'destructive',
         onPress: () => {
           const result = localDbService.deleteExercise(item.id);
           if (result.success) {
             fetchExercises();
           } else {
-            Alert.alert('Atenção', result.message || 'Erro ao excluir.');
+            let errorMessage = t.exercises.deleteErrorFallback;
+            if (result.errorCode === 'LINKED_TO_ROUTINE') {
+              errorMessage = t.exerciseErrors.linkedToRoutine;
+            } else if (result.errorCode === 'DB_ERROR') {
+              errorMessage = t.exerciseErrors.deleteDbError;
+            }
+            Alert.alert(t.common.attentionTitle, errorMessage);
           }
         },
       },
@@ -209,10 +218,8 @@ export default function ExercisesTabScreen() {
       <MuscleGroupIcon category={item.category} size={48} />
 
       <View style={styles.groupInfo}>
-        <Text style={styles.groupTitle}>{item.category}</Text>
-        <Text style={styles.groupCount}>
-          {item.count} {item.count === 1 ? 'exercício' : 'exercícios'}
-        </Text>
+        <Text style={styles.groupTitle}>{translateCategory(item.category, language)}</Text>
+        <Text style={styles.groupCount}>{t.exercises.exerciseCount(item.count)}</Text>
       </View>
 
       <Ionicons name="chevron-forward" size={18} color="#475569" />
@@ -239,20 +246,24 @@ export default function ExercisesTabScreen() {
         <View style={styles.badgesRow}>
           {!selectedGroup && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{item.category}</Text>
+              <Text style={styles.badgeText}>
+                {translateCategory(item.category, language)}
+              </Text>
             </View>
           )}
 
           {!!item.equipment && (
             <View style={styles.equipBadge}>
-              <Text style={styles.equipBadgeText}>{item.equipment}</Text>
+              <Text style={styles.equipBadgeText}>
+                {translateEquipment(item.equipment, language)}
+              </Text>
             </View>
           )}
         </View>
 
         {!!item.target_muscle && (
           <Text style={styles.targetMuscleText} numberOfLines={1}>
-            Alvo: {item.target_muscle}
+            {t.exercises.targetLabel(item.target_muscle)}
           </Text>
         )}
       </View>
@@ -278,10 +289,11 @@ export default function ExercisesTabScreen() {
               <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
             </TouchableOpacity>
             <View>
-              <Text style={styles.headerTitle}>{selectedGroup}</Text>
+              <Text style={styles.headerTitle}>
+                {translateCategory(selectedGroup, language)}
+              </Text>
               <Text style={styles.headerSubtitle}>
-                {filteredExercises.length}{' '}
-                {filteredExercises.length === 1 ? 'exercício' : 'exercícios'}
+                {t.exercises.exerciseCount(filteredExercises.length)}
               </Text>
             </View>
           </View>
@@ -289,8 +301,10 @@ export default function ExercisesTabScreen() {
           <View style={styles.headerLeft}>
             <Ionicons name="barbell" size={22} color="#FFFFFF" />
             <View>
-              <Text style={styles.headerTitle}>Exercícios</Text>
-              <Text style={styles.headerSubtitle}>{exercises.length} no catálogo</Text>
+              <Text style={styles.headerTitle}>{t.exercises.headerTitle}</Text>
+              <Text style={styles.headerSubtitle}>
+                {t.exercises.catalogCount(exercises.length)}
+              </Text>
             </View>
           </View>
         )}
@@ -324,8 +338,8 @@ export default function ExercisesTabScreen() {
               autoFocus={searchOpen && !selectedGroup}
               placeholder={
                 selectedGroup
-                  ? `Buscar em ${selectedGroup}...`
-                  : 'Buscar em todos os exercícios...'
+                  ? t.exercises.searchInGroup(translateCategory(selectedGroup, language))
+                  : t.exercises.searchAll
               }
               placeholderTextColor="#64748B"
               value={searchQuery}
@@ -358,7 +372,7 @@ export default function ExercisesTabScreen() {
                         active && styles.equipFilterChipTextActive,
                       ]}
                     >
-                      {eq}
+                      {eq === 'Todos' ? t.common.all : translateEquipment(eq, language)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -382,15 +396,13 @@ export default function ExercisesTabScreen() {
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Ionicons name="barbell-outline" size={38} color="#334155" />
-              <Text style={styles.emptyText}>
-                Nenhum exercício encontrado com os filtros atuais.
-              </Text>
+              <Text style={styles.emptyText}>{t.exercises.emptyFiltered}</Text>
               {selectedEquipment !== 'Todos' && (
                 <TouchableOpacity
                   style={styles.emptyResetBtn}
                   onPress={() => setSelectedEquipment('Todos')}
                 >
-                  <Text style={styles.emptyResetText}>Limpar filtro de equipamento</Text>
+                  <Text style={styles.emptyResetText}>{t.exercises.clearEquipmentFilter}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -444,22 +456,22 @@ export default function ExercisesTabScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Editar Exercício</Text>
+              <Text style={styles.modalTitle}>{t.exercises.editModalTitle}</Text>
               <TouchableOpacity onPress={() => setEditingExercise(null)}>
                 <Ionicons name="close" size={24} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>NOME DO EXERCÍCIO</Text>
+            <Text style={styles.inputLabel}>{t.exercises.nameLabel}</Text>
             <TextInput
               style={styles.modalInput}
               value={editName}
               onChangeText={setEditName}
-              placeholder="Ex: Supino Reto"
+              placeholder={t.exercises.namePlaceholder}
               placeholderTextColor="#64748B"
             />
 
-            <Text style={styles.inputLabel}>GRUPO MUSCULAR</Text>
+            <Text style={styles.inputLabel}>{t.exercises.muscleGroupLabel}</Text>
             <View style={styles.categoryWrap}>
               {EXERCISE_CATEGORIES.map((cat) => {
                 const isSelected = editCategory === cat;
@@ -475,14 +487,14 @@ export default function ExercisesTabScreen() {
                         isSelected && styles.categoryChipTextActive,
                       ]}
                     >
-                      {cat}
+                      {translateCategory(cat, language)}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            <Text style={styles.inputLabel}>EQUIPAMENTO</Text>
+            <Text style={styles.inputLabel}>{t.exercises.equipmentLabel}</Text>
             <View style={styles.categoryWrap}>
               {EQUIPMENT_TYPES.map((eq) => {
                 const isSelected = editEquipment === eq;
@@ -498,7 +510,7 @@ export default function ExercisesTabScreen() {
                         isSelected && styles.categoryChipTextActive,
                       ]}
                     >
-                      {eq}
+                      {translateEquipment(eq, language)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -510,11 +522,11 @@ export default function ExercisesTabScreen() {
                 style={styles.cancelBtn}
                 onPress={() => setEditingExercise(null)}
               >
-                <Text style={styles.cancelBtnText}>Cancelar</Text>
+                <Text style={styles.cancelBtnText}>{t.common.cancel}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSaveEdit}>
-                <Text style={styles.saveBtnText}>Salvar</Text>
+                <Text style={styles.saveBtnText}>{t.common.save}</Text>
               </TouchableOpacity>
             </View>
           </View>
