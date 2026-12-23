@@ -411,6 +411,21 @@ export interface TranslationDictionary {
     defaultSummary: string;
     defaultInstructions: string;
   };
+  plateCalculator: {
+    title: string;
+    subtitle: string;
+    targetLabel: (unit: string) => string;
+    barWeightLabel: string;
+    barPresetLabel: (label: string) => string;
+    perSideTitle: string;
+    perSideBadge: (weight: number, unit: string) => string;
+    belowBarMessage: (barWeight: number, unit: string) => string;
+    barOnlyMessage: string;
+    remainderWarning: (achieved: number, remainder: number, unit: string) => string;
+    availablePlatesLabel: string;
+    applyWeightBtn: (weight: number, unit: string) => string;
+    close: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -879,6 +894,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       defaultInstructions:
         '1. Posicione-se com postura estável e escápulas encaixadas.\n2. Execute a fase concêntrica com controle.\n3. Retorne devagar mantendo tensão no músculo alvo.',
     },
+    plateCalculator: {
+      title: 'Calculadora de Anilhas',
+      subtitle: 'Montagem simétrica por lado da barra',
+      targetLabel: (unit) => `CARGA TOTAL ALVO (${unit})`,
+      barWeightLabel: 'PESO DA BARRA',
+      barPresetLabel: (label) => label,
+      perSideTitle: 'MONTAGEM EM CADA LADO',
+      perSideBadge: (weight, unit) => `${weight} ${unit} / lado`,
+      belowBarMessage: (barWeight, unit) => `Carga menor que a barra (${barWeight} ${unit})`,
+      barOnlyMessage: 'Apenas a barra (sem anilhas)',
+      remainderWarning: (achieved, remainder, unit) =>
+        `Carga atingida: ${achieved} ${unit} (diferença de ${remainder} ${unit} com as anilhas selecionadas)`,
+      availablePlatesLabel: 'ANILHAS DISPONÍVEIS (TOQUE PARA ATIVAR/DESATIVAR)',
+      applyWeightBtn: (weight, unit) => `Aplicar ${weight} ${unit} na Série`,
+      close: 'Fechar',
+    },
   },
   en: {
     tabs: {
@@ -1339,6 +1370,24 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'Perform the movement with full range of motion and control on the eccentric phase.',
       defaultInstructions:
         '1. Set up with a stable posture and retracted scapulae.\n2. Perform the concentric phase with control.\n3. Return slowly while keeping tension on the target muscle.',
+    },
+    plateCalculator: {
+      title: 'Plate Calculator',
+      subtitle: 'Symmetric plate setup per side of the bar',
+      targetLabel: (unit) => `TARGET TOTAL WEIGHT (${unit})`,
+      barWeightLabel: 'BAR WEIGHT',
+      barPresetLabel: (label) =>
+        label.replace(/\(Olímpica\)/g, '(Olympic)').replace(/\(Técnica\)/g, '(Technique)'),
+      perSideTitle: 'SETUP PER SIDE',
+      perSideBadge: (weight, unit) => `${weight} ${unit} / side`,
+      belowBarMessage: (barWeight, unit) =>
+        `Target is below bar weight (${barWeight} ${unit})`,
+      barOnlyMessage: 'Bar only (no plates)',
+      remainderWarning: (achieved, remainder, unit) =>
+        `Achieved weight: ${achieved} ${unit} (${remainder} ${unit} short with selected plates)`,
+      availablePlatesLabel: 'AVAILABLE PLATES (TAP TO TOGGLE)',
+      applyWeightBtn: (weight, unit) => `Apply ${weight} ${unit} to Set`,
+      close: 'Close',
     },
   },
 };
