@@ -310,6 +310,18 @@ export interface TranslationDictionary {
     deleteMsg: (name: string) => string;
     deleteErrorFallback: string;
   };
+  addToRoutine: {
+    headerTitle: string;
+    availableCount: (count: number) => string;
+    newBtn: string;
+    searchPlaceholder: string;
+    alreadyInRoutine: string;
+    setsLabel: string;
+    repsLabel: string;
+    restLabel: string;
+    confirmAdd: (count: number) => string;
+    addErrorMsg: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -660,6 +672,20 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       deleteMsg: (name) => `Tem certeza que deseja apagar "${name}"?`,
       deleteErrorFallback: 'Erro ao excluir.',
     },
+    addToRoutine: {
+      headerTitle: 'Adicionar à Rotina',
+      availableCount: (count) =>
+        count === 1 ? '1 exercício disponível' : `${count} exercícios disponíveis`,
+      newBtn: 'Novo',
+      searchPlaceholder: 'Buscar exercício por nome ou músculo...',
+      alreadyInRoutine: 'Já na rotina',
+      setsLabel: 'SÉRIES',
+      repsLabel: 'REPS',
+      restLabel: 'DESCANSO (S)',
+      confirmAdd: (count) =>
+        count === 1 ? 'Adicionar 1 Exercício' : `Adicionar ${count} Exercícios`,
+      addErrorMsg: 'Não foi possível adicionar os exercícios selecionados.',
+    },
   },
   en: {
     tabs: {
@@ -1005,6 +1031,19 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       deleteTitle: 'Delete Exercise',
       deleteMsg: (name) => `Are you sure you want to delete "${name}"?`,
       deleteErrorFallback: 'Error deleting exercise.',
+    },
+    addToRoutine: {
+      headerTitle: 'Add to Routine',
+      availableCount: (count) =>
+        count === 1 ? '1 exercise available' : `${count} exercises available`,
+      newBtn: 'New',
+      searchPlaceholder: 'Search exercise by name or muscle...',
+      alreadyInRoutine: 'Already in routine',
+      setsLabel: 'SETS',
+      repsLabel: 'REPS',
+      restLabel: 'REST (S)',
+      confirmAdd: (count) => (count === 1 ? 'Add 1 Exercise' : `Add ${count} Exercises`),
+      addErrorMsg: 'Could not add the selected exercises.',
     },
   },
 };

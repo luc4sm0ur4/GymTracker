@@ -19,6 +19,8 @@ import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from '../../src/data/defaultExer
 import { MuscleGroupIcon } from '../../src/components/MuscleGroupIcon';
 import { ExerciseDetailModal } from '../../src/components/ExerciseDetailModal';
 import { ExerciseMediaPreview } from '../../src/components/ExerciseMediaPreview';
+import { translateCategory, translateEquipment } from '../../src/i18n/translations';
+import { useTranslations } from '../../src/i18n/useTranslations';
 
 interface SelectedExerciseConfig {
   sets: string;
@@ -43,6 +45,7 @@ export default function AddToRoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t, language } = useTranslations();
 
   const routineId = parseInt(Array.isArray(id) ? id[0] : id || '0', 10);
 
@@ -145,11 +148,11 @@ export default function AddToRoutineScreen() {
       if (!query) return true;
 
       const haystack = normalizeText(
-        `${ex.name} ${ex.category} ${exEquipment} ${ex.target_muscle || ''}`
+        `${ex.name} ${ex.category} ${translateCategory(ex.category, language)} ${exEquipment} ${translateEquipment(exEquipment, language)} ${ex.target_muscle || ''}`
       );
       return haystack.includes(query);
     });
-  }, [exercises, selectedGroup, selectedEquipment, searchQuery]);
+  }, [exercises, selectedGroup, selectedEquipment, searchQuery, language]);
 
   const handleHeaderBack = () => {
     if (selectedGroup) {
@@ -208,7 +211,7 @@ export default function AddToRoutineScreen() {
       router.back();
     } catch (err) {
       console.error('Erro ao adicionar exercícios à rotina:', err);
-      Alert.alert('Erro', 'Não foi possível adicionar os exercícios selecionados.');
+      Alert.alert(t.common.errorTitle, t.addToRoutine.addErrorMsg);
     }
   };
 
@@ -225,10 +228,8 @@ export default function AddToRoutineScreen() {
       <MuscleGroupIcon category={item.category} size={48} />
 
       <View style={styles.groupInfo}>
-        <Text style={styles.groupTitle}>{item.category}</Text>
-        <Text style={styles.groupCount}>
-          {item.count} {item.count === 1 ? 'exercício' : 'exercícios'}
-        </Text>
+        <Text style={styles.groupTitle}>{translateCategory(item.category, language)}</Text>
+        <Text style={styles.groupCount}>{t.exercises.exerciseCount(item.count)}</Text>
       </View>
 
       {item.selectedInGroup > 0 && (
@@ -282,26 +283,30 @@ export default function AddToRoutineScreen() {
             <View style={styles.badgesRow}>
               {!selectedGroup && (
                 <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{item.category}</Text>
+                  <Text style={styles.badgeText}>
+                    {translateCategory(item.category, language)}
+                  </Text>
                 </View>
               )}
 
               {!!item.equipment && (
                 <View style={styles.equipBadge}>
-                  <Text style={styles.equipBadgeText}>{item.equipment}</Text>
+                  <Text style={styles.equipBadgeText}>
+                    {translateEquipment(item.equipment, language)}
+                  </Text>
                 </View>
               )}
 
               {isAlreadyAdded && (
                 <View style={styles.addedBadge}>
-                  <Text style={styles.addedBadgeText}>Já na rotina</Text>
+                  <Text style={styles.addedBadgeText}>{t.addToRoutine.alreadyInRoutine}</Text>
                 </View>
               )}
             </View>
 
             {!!item.target_muscle && (
               <Text style={styles.targetMuscleText} numberOfLines={1}>
-                Alvo: {item.target_muscle}
+                {t.exercises.targetLabel(item.target_muscle)}
               </Text>
             )}
           </View>
@@ -326,7 +331,7 @@ export default function AddToRoutineScreen() {
         {isSelected && config && (
           <View style={styles.configRow}>
             <View style={styles.configField}>
-              <Text style={styles.configLabel}>SÉRIES</Text>
+              <Text style={styles.configLabel}>{t.addToRoutine.setsLabel}</Text>
               <TextInput
                 style={styles.configInput}
                 keyboardType="numeric"
@@ -337,7 +342,7 @@ export default function AddToRoutineScreen() {
             </View>
 
             <View style={styles.configField}>
-              <Text style={styles.configLabel}>REPS</Text>
+              <Text style={styles.configLabel}>{t.addToRoutine.repsLabel}</Text>
               <TextInput
                 style={styles.configInput}
                 selectTextOnFocus
@@ -347,7 +352,7 @@ export default function AddToRoutineScreen() {
             </View>
 
             <View style={styles.configField}>
-              <Text style={styles.configLabel}>DESCANSO (S)</Text>
+              <Text style={styles.configLabel}>{t.addToRoutine.restLabel}</Text>
               <TextInput
                 style={styles.configInput}
                 keyboardType="numeric"
@@ -371,12 +376,14 @@ export default function AddToRoutineScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {selectedGroup || 'Adicionar à Rotina'}
+            {selectedGroup
+              ? translateCategory(selectedGroup, language)
+              : t.addToRoutine.headerTitle}
           </Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
             {selectedGroup
-              ? `${filteredExercises.length} ${filteredExercises.length === 1 ? 'exercício' : 'exercícios'}`
-              : routine?.name || `${exercises.length} exercícios disponíveis`}
+              ? t.exercises.exerciseCount(filteredExercises.length)
+              : routine?.name || t.addToRoutine.availableCount(exercises.length)}
           </Text>
         </View>
 
@@ -385,7 +392,7 @@ export default function AddToRoutineScreen() {
           onPress={() => router.push('/create-exercise')}
         >
           <Ionicons name="add" size={16} color="#00ff00" />
-          <Text style={styles.newExerciseText}>Novo</Text>
+          <Text style={styles.newExerciseText}>{t.addToRoutine.newBtn}</Text>
         </TouchableOpacity>
       </View>
 
@@ -396,8 +403,8 @@ export default function AddToRoutineScreen() {
             style={styles.searchInput}
             placeholder={
               selectedGroup
-                ? `Buscar em ${selectedGroup}...`
-                : 'Buscar exercício por nome ou músculo...'
+                ? t.exercises.searchInGroup(translateCategory(selectedGroup, language))
+                : t.addToRoutine.searchPlaceholder
             }
             placeholderTextColor="#64748B"
             value={searchQuery}
@@ -430,7 +437,7 @@ export default function AddToRoutineScreen() {
                       active && styles.equipFilterChipTextActive,
                     ]}
                   >
-                    {eq}
+                    {eq === 'Todos' ? t.common.all : translateEquipment(eq, language)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -457,9 +464,7 @@ export default function AddToRoutineScreen() {
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Ionicons name="barbell-outline" size={38} color="#334155" />
-              <Text style={styles.emptyText}>
-                Nenhum exercício encontrado com os filtros atuais.
-              </Text>
+              <Text style={styles.emptyText}>{t.exercises.emptyFiltered}</Text>
             </View>
           }
         />
@@ -480,7 +485,7 @@ export default function AddToRoutineScreen() {
           <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmBatchAdd}>
             <Ionicons name="checkmark-circle" size={20} color="#000000" />
             <Text style={styles.confirmBtnText}>
-              Adicionar {selectedCount} {selectedCount === 1 ? 'Exercício' : 'Exercícios'}
+              {t.addToRoutine.confirmAdd(selectedCount)}
             </Text>
           </TouchableOpacity>
         </View>
