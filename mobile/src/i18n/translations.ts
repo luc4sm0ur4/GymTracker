@@ -322,6 +322,30 @@ export interface TranslationDictionary {
     confirmAdd: (count: number) => string;
     addErrorMsg: string;
   };
+  workoutHistory: {
+    setTypeLabels: {
+      normal: string;
+      warmup: string;
+      dropset: string;
+      failure: string;
+    };
+    minOneSetMsg: string;
+    saveSuccessTitle: string;
+    saveSuccessMsg: string;
+    saveErrorMsg: string;
+    deleteTitle: string;
+    deleteMsg: string;
+    deleteErrorMsg: string;
+    sessionNotFound: string;
+    backBtn: string;
+    headerTitleFallback: string;
+    kpiDuration: string;
+    kpiVolume: string;
+    kpiWorkingSets: string;
+    legendTitle: string;
+    colType: string;
+    colReps: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -686,6 +710,32 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         count === 1 ? 'Adicionar 1 Exercício' : `Adicionar ${count} Exercícios`,
       addErrorMsg: 'Não foi possível adicionar os exercícios selecionados.',
     },
+    workoutHistory: {
+      setTypeLabels: {
+        normal: 'Normal',
+        warmup: 'Aquec.',
+        dropset: 'Drop',
+        failure: 'Falha',
+      },
+      minOneSetMsg:
+        'A sessão precisa ter pelo menos uma série. Para apagar o treino completo, use o botão de lixeira no topo.',
+      saveSuccessTitle: 'Alterações Salvas',
+      saveSuccessMsg: 'Os registros deste treino foram atualizados.',
+      saveErrorMsg: 'Não foi possível salvar as alterações.',
+      deleteTitle: 'Excluir Treino',
+      deleteMsg:
+        'Deseja apagar permanentemente esta sessão do histórico? Esta ação não pode ser desfeita.',
+      deleteErrorMsg: 'Não foi possível excluir a sessão.',
+      sessionNotFound: 'Sessão não encontrada.',
+      backBtn: 'Voltar',
+      headerTitleFallback: 'Detalhes do Treino',
+      kpiDuration: 'DURAÇÃO',
+      kpiVolume: 'VOLUME',
+      kpiWorkingSets: 'SÉRIES VÁLIDAS',
+      legendTitle: 'Toque na tag da série para alterar:',
+      colType: 'TIPO',
+      colReps: 'REPS',
+    },
   },
   en: {
     tabs: {
@@ -1044,6 +1094,31 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       restLabel: 'REST (S)',
       confirmAdd: (count) => (count === 1 ? 'Add 1 Exercise' : `Add ${count} Exercises`),
       addErrorMsg: 'Could not add the selected exercises.',
+    },
+    workoutHistory: {
+      setTypeLabels: {
+        normal: 'Normal',
+        warmup: 'Warm-up',
+        dropset: 'Drop',
+        failure: 'Failure',
+      },
+      minOneSetMsg:
+        'The session must have at least one set. To delete the entire workout, use the trash button at the top.',
+      saveSuccessTitle: 'Changes Saved',
+      saveSuccessMsg: 'The logs for this workout have been updated.',
+      saveErrorMsg: 'Could not save the changes.',
+      deleteTitle: 'Delete Workout',
+      deleteMsg: 'Permanently delete this session from history? This action cannot be undone.',
+      deleteErrorMsg: 'Could not delete the session.',
+      sessionNotFound: 'Session not found.',
+      backBtn: 'Back',
+      headerTitleFallback: 'Workout Details',
+      kpiDuration: 'DURATION',
+      kpiVolume: 'VOLUME',
+      kpiWorkingSets: 'WORKING SETS',
+      legendTitle: 'Tap the set tag to change it:',
+      colType: 'TYPE',
+      colReps: 'REPS',
     },
   },
 };
