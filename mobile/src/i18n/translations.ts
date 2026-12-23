@@ -426,6 +426,15 @@ export interface TranslationDictionary {
     applyWeightBtn: (weight: number, unit: string) => string;
     close: string;
   };
+  oneRmEquations: {
+    epley: string;
+    brzycki: string;
+    lander: string;
+  };
+  exerciseErrors: {
+    linkedToRoutine: string;
+    deleteDbError: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -910,6 +919,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       applyWeightBtn: (weight, unit) => `Aplicar ${weight} ${unit} na Série`,
       close: 'Fechar',
     },
+    oneRmEquations: {
+      epley: 'carga × (1 + reps ÷ 30)',
+      brzycki: 'carga × 36 ÷ (37 − repetições)',
+      lander: '(100 × carga) ÷ (101,3 − 2,67123 × repetições)',
+    },
+    exerciseErrors: {
+      linkedToRoutine:
+        'Este exercício está vinculado a uma rotina de treino ativa. Remova-o da rotina antes de excluir.',
+      deleteDbError: 'Erro de banco de dados ao excluir exercício.',
+    },
   },
   en: {
     tabs: {
@@ -1377,7 +1396,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       targetLabel: (unit) => `TARGET TOTAL WEIGHT (${unit})`,
       barWeightLabel: 'BAR WEIGHT',
       barPresetLabel: (label) =>
-        label.replace(/\(Olímpica\)/g, '(Olympic)').replace(/\(Técnica\)/g, '(Technique)'),
+        label
+          .replace(/\(Olímpica\)/g, '(Olympic)')
+          .replace(/\(Técnica\)/g, '(Technique)')
+          .replace(/\(Reta\)/g, '(Straight)')
+          .replace(/\(Barra W\)/g, '(EZ Bar)')
+          .replace(/\(Sem barra\)/g, '(No bar)'),
       perSideTitle: 'SETUP PER SIDE',
       perSideBadge: (weight, unit) => `${weight} ${unit} / side`,
       belowBarMessage: (barWeight, unit) =>
@@ -1388,6 +1412,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       availablePlatesLabel: 'AVAILABLE PLATES (TAP TO TOGGLE)',
       applyWeightBtn: (weight, unit) => `Apply ${weight} ${unit} to Set`,
       close: 'Close',
+    },
+    oneRmEquations: {
+      epley: 'weight × (1 + reps ÷ 30)',
+      brzycki: 'weight × 36 ÷ (37 − reps)',
+      lander: '(100 × weight) ÷ (101.3 − 2.67123 × reps)',
+    },
+    exerciseErrors: {
+      linkedToRoutine:
+        'This exercise is linked to an active workout routine. Remove it from the routine before deleting.',
+      deleteDbError: 'Database error while deleting exercise.',
     },
   },
 };

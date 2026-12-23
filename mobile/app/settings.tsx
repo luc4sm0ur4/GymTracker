@@ -33,13 +33,6 @@ import { getTranslations } from '../src/i18n/translations';
 
 type ActiveModalType = DetailModalType | 'unit' | 'formula' | 'language';
 
-const FORMULA_OPTIONS: BefitPillOption[] = ONE_RM_FORMULAS.map((formula) => ({
-  id: formula.id,
-  title: formula.name,
-  subtitle: formula.equation,
-  subtitleAccent: true,
-}));
-
 const LANGUAGE_OPTIONS: BefitPillOption[] = [
   { id: 'pt-BR', title: 'Português', subtitle: 'Português (Brasil)' },
   { id: 'en', title: 'English', subtitle: 'English (US)' },
@@ -59,6 +52,16 @@ export default function SettingsScreen() {
   const [catalogStats, setCatalogStats] = useState({ exercises: 201, routines: 0 });
 
   const t = useMemo(() => getTranslations(settings.language), [settings.language]);
+  const formulaOptions = useMemo<BefitPillOption[]>(
+    () =>
+      ONE_RM_FORMULAS.map((formula) => ({
+        id: formula.id,
+        title: formula.name,
+        subtitle: t.oneRmEquations[formula.id],
+        subtitleAccent: true,
+      })),
+    [t]
+  );
 
   const unitOptions: BefitPillOption[] = useMemo(
     () => [
@@ -444,7 +447,7 @@ export default function SettingsScreen() {
       <BefitBottomSheetModal
         visible={activeModal === 'formula'}
         title={t.settings.formulaModalTitle}
-        options={FORMULA_OPTIONS}
+        options={formulaOptions}
         selectedId={settings.oneRmFormula}
         onSelect={(id) => handleUpdateSetting('oneRmFormula', id as OneRmFormula)}
         onClose={() => setActiveModal(null)}

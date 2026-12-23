@@ -196,10 +196,13 @@ export default function ExercisesTabScreen() {
           if (result.success) {
             fetchExercises();
           } else {
-            Alert.alert(
-              t.common.attentionTitle,
-              result.message || t.exercises.deleteErrorFallback
-            );
+            let errorMessage = t.exercises.deleteErrorFallback;
+            if (result.errorCode === 'LINKED_TO_ROUTINE') {
+              errorMessage = t.exerciseErrors.linkedToRoutine;
+            } else if (result.errorCode === 'DB_ERROR') {
+              errorMessage = t.exerciseErrors.deleteDbError;
+            }
+            Alert.alert(t.common.attentionTitle, errorMessage);
           }
         },
       },
