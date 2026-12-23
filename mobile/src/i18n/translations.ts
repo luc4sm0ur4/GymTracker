@@ -169,6 +169,24 @@ export interface TranslationDictionary {
     restDoneTitle: string;
     restDoneBody: string;
   };
+  common: {
+    cancel: string;
+    delete: string;
+    save: string;
+    close: string;
+    errorTitle: string;
+    attentionTitle: string;
+    successTitle: string;
+    all: string;
+    ok: string;
+  };
+  notFound: {
+    headerTitle: string;
+    title: string;
+    backHome: string;
+  };
+  categories: Record<string, string>;
+  equipments: Record<string, string>;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -340,6 +358,52 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       restDoneTitle: 'Descanso concluído! 💪',
       restDoneBody: 'Hora de voltar para a próxima série.',
     },
+    common: {
+      cancel: 'Cancelar',
+      delete: 'Excluir',
+      save: 'Salvar',
+      close: 'Fechar',
+      errorTitle: 'Erro',
+      attentionTitle: 'Atenção',
+      successTitle: 'Sucesso',
+      all: 'Todos',
+      ok: 'OK',
+    },
+    notFound: {
+      headerTitle: 'Página não encontrada',
+      title: 'Esta tela não existe.',
+      backHome: 'Voltar para o início',
+    },
+    categories: {
+      Peito: 'Peito',
+      Costas: 'Costas',
+      Ombros: 'Ombros',
+      Bíceps: 'Bíceps',
+      Tríceps: 'Tríceps',
+      Quadríceps: 'Quadríceps',
+      Glúteos: 'Glúteos',
+      Posteriores: 'Posteriores',
+      Abdômen: 'Abdômen',
+      Adutores: 'Adutores',
+      Abdutores: 'Abdutores',
+      Panturrilhas: 'Panturrilhas',
+      Trapézio: 'Trapézio',
+      Antebraços: 'Antebraços',
+      Oblíquos: 'Oblíquos',
+      Lombar: 'Lombar',
+      Cardio: 'Cardio',
+    },
+    equipments: {
+      Barra: 'Barra',
+      Halteres: 'Halteres',
+      Máquina: 'Máquina',
+      Polia: 'Polia',
+      'Peso Corporal': 'Peso Corporal',
+      Smith: 'Smith',
+      Kettlebell: 'Kettlebell',
+      Cardio: 'Cardio',
+      Livre: 'Livre',
+    },
   },
   en: {
     tabs: {
@@ -509,9 +573,69 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       restDoneTitle: 'Rest complete! 💪',
       restDoneBody: 'Time to get back for your next set.',
     },
+    common: {
+      cancel: 'Cancel',
+      delete: 'Delete',
+      save: 'Save',
+      close: 'Close',
+      errorTitle: 'Error',
+      attentionTitle: 'Attention',
+      successTitle: 'Success',
+      all: 'All',
+      ok: 'OK',
+    },
+    notFound: {
+      headerTitle: 'Page not found',
+      title: 'This screen does not exist.',
+      backHome: 'Go back home',
+    },
+    categories: {
+      Peito: 'Chest',
+      Costas: 'Back',
+      Ombros: 'Shoulders',
+      Bíceps: 'Biceps',
+      Tríceps: 'Triceps',
+      Quadríceps: 'Quads',
+      Glúteos: 'Glutes',
+      Posteriores: 'Hamstrings',
+      Abdômen: 'Abs',
+      Adutores: 'Adductors',
+      Abdutores: 'Abductors',
+      Panturrilhas: 'Calves',
+      Trapézio: 'Traps',
+      Antebraços: 'Forearms',
+      Oblíquos: 'Obliques',
+      Lombar: 'Lower Back',
+      Cardio: 'Cardio',
+    },
+    equipments: {
+      Barra: 'Barbell',
+      Halteres: 'Dumbbells',
+      Máquina: 'Machine',
+      Polia: 'Cable',
+      'Peso Corporal': 'Bodyweight',
+      Smith: 'Smith Machine',
+      Kettlebell: 'Kettlebell',
+      Cardio: 'Cardio',
+      Livre: 'Free Weight',
+    },
   },
 };
 
 export const getTranslations = (lang?: string | null): TranslationDictionary => {
   return TRANSLATIONS[normalizeLanguage(lang)];
+};
+
+export const translateCategory = (category: string, lang?: string | null): string => {
+  const dict = getTranslations(lang);
+  return Object.prototype.hasOwnProperty.call(dict.categories, category)
+    ? dict.categories[category]
+    : category;
+};
+
+export const translateEquipment = (equipment: string, lang?: string | null): string => {
+  const dict = getTranslations(lang);
+  return Object.prototype.hasOwnProperty.call(dict.equipments, equipment)
+    ? dict.equipments[equipment]
+    : equipment;
 };
