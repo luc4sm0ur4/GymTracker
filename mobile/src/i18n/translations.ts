@@ -1443,3 +1443,115 @@ export const translateEquipment = (equipment: string, lang?: string | null): str
     ? dict.equipments[equipment]
     : equipment;
 };
+
+const BACKUP_ERROR_MESSAGES_EN: Record<string, string> = {
+  'O arquivo JSON não contém um objeto de backup válido.':
+    'The JSON file does not contain a valid backup object.',
+  'A versão do arquivo de backup é inválida ou está ausente.':
+    'The backup file version is invalid or missing.',
+  'Este backup foi criado por uma versão mais nova do app':
+    'This backup was created by a newer version of the app.',
+  'A data de exportação do backup é inválida.': 'The backup export date is invalid.',
+  'O backup precisa conter uma lista válida de exercícios.':
+    'The backup must contain a valid list of exercises.',
+  'Existem exercícios com campos obrigatórios inválidos no arquivo.':
+    'There are exercises with invalid required fields in the file.',
+  'A lista de rotinas do backup está corrompida.': 'The backup routines list is corrupted.',
+  'Existem rotinas inválidas no arquivo de backup.':
+    'There are invalid routines in the backup file.',
+  'A lista de exercícios das rotinas está corrompida.':
+    'The routine exercises list is corrupted.',
+  'Existem vínculos de rotina inválidos no arquivo de backup.':
+    'There are invalid routine links in the backup file.',
+  'O histórico de sessões do backup está corrompido.':
+    'The backup session history is corrupted.',
+  'Existem sessões de treino inválidas no backup.':
+    'There are invalid workout sessions in the backup.',
+  'Existem sessões de treino com ID ou data inválida no backup.':
+    'There are workout sessions with an invalid ID or date in the backup.',
+  'Os registros de séries do backup estão corrompidos.':
+    'The backup set records are corrupted.',
+  'Existem séries inválidas no arquivo de backup.':
+    'There are invalid sets in the backup file.',
+  'Os registros de peso corporal estão corrompidos.': 'The body weight records are corrupted.',
+  'Existem registros de peso corporal inválidos no backup.':
+    'There are invalid body weight records in the backup.',
+  'Existem registros de peso corporal com data ou valor inválido no backup.':
+    'There are body weight records with an invalid date or value in the backup.',
+  'Falha na integridade referencial dos dados importados (PRAGMA foreign_key_check).':
+    'Referential integrity check failed for the imported data (PRAGMA foreign_key_check).',
+  'Falha ao gravar os dados do backup. Seus dados anteriores foram preservados.':
+    'Failed to write backup data. Your previous data has been preserved.',
+};
+
+const BACKUP_ERROR_PATTERNS_EN: [RegExp, (match: RegExpMatchArray) => string][] = [
+  [
+    /^Existem exercícios com ID duplicado \((.+)\) no arquivo de backup\.$/,
+    (m) => `There are exercises with duplicate ID (${m[1] ?? ''}) in the backup file.`,
+  ],
+  [
+    /^Existem rotinas com ID duplicado \((.+)\) no arquivo de backup\.$/,
+    (m) => `There are routines with duplicate ID (${m[1] ?? ''}) in the backup file.`,
+  ],
+  [
+    /^Existem vínculos de rotina com ID duplicado \((.+)\) no backup\.$/,
+    (m) => `There are routine links with duplicate ID (${m[1] ?? ''}) in the backup.`,
+  ],
+  [
+    /^Vínculo de rotina \((.+)\) referencia uma rotina inexistente \((.+)\)\.$/,
+    (m) => `Routine link (${m[1] ?? ''}) references a non-existent routine (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Vínculo de rotina \((.+)\) referencia um exercício inexistente \((.+)\)\.$/,
+    (m) => `Routine link (${m[1] ?? ''}) references a non-existent exercise (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Existem sessões de treino com ID duplicado \((.+)\) no backup\.$/,
+    (m) => `There are workout sessions with duplicate ID (${m[1] ?? ''}) in the backup.`,
+  ],
+  [
+    /^A sessão de treino \((.+)\) referencia uma rotina inexistente \((.+)\)\.$/,
+    (m) =>
+      `Workout session (${m[1] ?? ''}) references a non-existent routine (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Existem séries com ID duplicado \((.+)\) no arquivo de backup\.$/,
+    (m) => `There are sets with duplicate ID (${m[1] ?? ''}) in the backup file.`,
+  ],
+  [
+    /^A série \((.+)\) pertence a uma sessão inexistente \((.+)\)\.$/,
+    (m) => `Set (${m[1] ?? ''}) belongs to a non-existent session (${m[2] ?? ''}).`,
+  ],
+  [
+    /^Número de série inválido \((.+)\) no registro (.+)\.$/,
+    (m) => `Invalid set number (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+  [
+    /^Repetições negativas \((.+)\) no registro (.+)\.$/,
+    (m) => `Negative reps (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+  [
+    /^Carga negativa \((.+)\) no registro (.+)\.$/,
+    (m) => `Negative weight (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+  [
+    /^Existem registros de peso corporal com ID duplicado \((.+)\) no backup\.$/,
+    (m) => `There are body weight records with duplicate ID (${m[1] ?? ''}) in the backup.`,
+  ],
+  [
+    /^Peso corporal negativo \((.+)\) no registro (.+)\.$/,
+    (m) => `Negative body weight (${m[1] ?? ''}) in record ${m[2] ?? ''}.`,
+  ],
+];
+
+export function translateBackupError(error: string, language: AppLanguage): string {
+  if (language !== 'en') return error;
+  if (Object.prototype.hasOwnProperty.call(BACKUP_ERROR_MESSAGES_EN, error)) {
+    return BACKUP_ERROR_MESSAGES_EN[error];
+  }
+  for (const [pattern, format] of BACKUP_ERROR_PATTERNS_EN) {
+    const match = error.match(pattern);
+    if (match) return format(match);
+  }
+  return error;
+}

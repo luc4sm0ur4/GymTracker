@@ -9,10 +9,11 @@ import { localDbService } from '../../src/services/localDbService';
 import { settingsService, DEFAULT_SETTINGS } from '../../src/services/settingsService';
 import { createPreRestoreSafetyBackup } from '../../src/services/backupStorageService';
 import { useTranslations } from '../../src/i18n/useTranslations';
+import { translateBackupError } from '../../src/i18n/translations';
 
 export default function DataBackupScreen() {
   const router = useRouter();
-  const { t } = useTranslations();
+  const { t, language } = useTranslations();
 
   const readPickedFileContent = async (fileUri: string): Promise<string> => {
     try {
@@ -159,7 +160,9 @@ export default function DataBackupScreen() {
             } else {
               Alert.alert(
                 t.dataBackup.importErrorTitle,
-                importResult.error || t.dataBackup.invalidFormatMsg
+                importResult.error
+                  ? translateBackupError(importResult.error, language)
+                  : t.dataBackup.invalidFormatMsg
               );
             }
           },
