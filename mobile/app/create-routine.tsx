@@ -11,27 +11,29 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService } from '../src/services/localDbService';
+import { useTranslations } from '../src/i18n/useTranslations';
 
 export default function CreateRoutineScreen() {
   const router = useRouter();
+  const { t } = useTranslations();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
   const handleSave = () => {
     if (!name.trim()) {
-      Alert.alert('Atenção', 'Por favor, informe o nome do treino.');
+      Alert.alert(t.common.attentionTitle, t.createRoutine.nameRequiredMsg);
       return;
     }
 
     try {
       localDbService.createRoutine(name.trim(), description.trim());
-      Alert.alert('Sucesso', 'Treino criado com sucesso!', [
-        { text: 'OK', onPress: () => router.back() },
+      Alert.alert(t.common.successTitle, t.createRoutine.createdMsg, [
+        { text: t.common.ok, onPress: () => router.back() },
       ]);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       console.error('Erro ao criar treino:', error);
-      Alert.alert('Erro ao Salvar', message);
+      Alert.alert(t.createRoutine.saveErrorTitle, message);
     }
   };
 
@@ -41,26 +43,26 @@ export default function CreateRoutineScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="close" size={32} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Novo Treino</Text>
+        <Text style={styles.headerTitle}>{t.createRoutine.headerTitle}</Text>
         <TouchableOpacity onPress={handleSave}>
-          <Text style={styles.saveText}>Salvar</Text>
+          <Text style={styles.saveText}>{t.common.save}</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.label}>NOME DO TREINO</Text>
+        <Text style={styles.label}>{t.createRoutine.nameLabel}</Text>
         <TextInput
           style={styles.input}
-          placeholder="Ex: Treino A - Peito e Tríceps"
+          placeholder={t.createRoutine.namePlaceholder}
           placeholderTextColor="#555555"
           value={name}
           onChangeText={setName}
         />
 
-        <Text style={[styles.label, { marginTop: 24 }]}>DESCRIÇÃO (OPCIONAL)</Text>
+        <Text style={[styles.label, { marginTop: 24 }]}>{t.createRoutine.descLabel}</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
-          placeholder="Ex: Foco em hipertrofia com descanso de 60s"
+          placeholder={t.createRoutine.descPlaceholder}
           placeholderTextColor="#555555"
           multiline
           numberOfLines={3}
@@ -69,7 +71,7 @@ export default function CreateRoutineScreen() {
         />
 
         <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-          <Text style={styles.saveButtonText}>Criar Treino</Text>
+          <Text style={styles.saveButtonText}>{t.createRoutine.submitBtn}</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

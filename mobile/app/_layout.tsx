@@ -3,10 +3,12 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { initDatabase, DATABASE_FILE_NAME } from '../src/database/db';
+import { settingsService } from '../src/services/settingsService';
+import { AppLanguage, getTranslations } from '../src/i18n/translations';
 
 export { ErrorBoundary } from 'expo-router';
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -35,6 +37,22 @@ export default function RootLayout() {
   });
 
   const [dbState, setDbState] = useState<DbBootState>(() => runDatabaseBoot());
+  const [language, setLanguage] = useState<AppLanguage>('pt-BR');
+
+  useEffect(() => {
+    if (!dbState.initialized) return;
+    try {
+      setLanguage(settingsService.getSettings().language);
+      return settingsService.subscribe((updated) => {
+        setLanguage(updated.language);
+      });
+    } catch {
+      setLanguage('pt-BR');
+      return undefined;
+    }
+  }, [dbState.initialized]);
+
+  const t = useMemo(() => getTranslations(language), [language]);
 
   const handleRetryInit = useCallback(() => {
     setDbState(runDatabaseBoot());
@@ -44,7 +62,7 @@ export default function RootLayout() {
     try {
       const docDir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
       if (!docDir) {
-        Alert.alert('Erro', 'Armazenamento inacessível para exportar o diagnóstico.');
+        Alert.alert(t.common.errorTitle, t.dbError.storageUnavailableMsg);
         return;
       }
 
@@ -55,7 +73,7 @@ export default function RootLayout() {
       if (rawDbInfo.exists && (await Sharing.isAvailableAsync())) {
         await Sharing.shareAsync(rawDbUri, {
           mimeType: 'application/x-sqlite3',
-          dialogTitle: 'Exportar Banco SQLite Bruto (GymTracker)',
+          dialogTitle: t.dbError.shareDbDialogTitle,
         });
         return;
       }
@@ -73,16 +91,16 @@ export default function RootLayout() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(diagUri, {
           mimeType: 'application/json',
-          dialogTitle: 'Exportar Diagnóstico do GymTracker',
+          dialogTitle: t.dbError.shareDiagDialogTitle,
         });
       } else {
-        Alert.alert('Diagnóstico Salvo', `Arquivo salvo em: ${diagUri}`);
+        Alert.alert(t.dbError.diagSavedTitle, t.dbError.diagSavedMsg(diagUri));
       }
     } catch (exportErr) {
       console.error('Erro ao exportar diagnóstico do banco:', exportErr);
-      Alert.alert('Erro', 'Não foi possível exportar o arquivo de diagnóstico.');
+      Alert.alert(t.common.errorTitle, t.dbError.exportErrorMsg);
     }
-  }, [dbState.error]);
+  }, [dbState.error, t]);
 
   useEffect(() => {
     if (error) throw error;
@@ -104,15 +122,12 @@ export default function RootLayout() {
             <Ionicons name="warning-outline" size={40} color="#EF4444" />
           </View>
 
-          <Text style={styles.errorTitle}>Não foi possível abrir seus dados</Text>
-          <Text style={styles.errorSubtitle}>
-            Ocorreu uma falha ao inicializar ou migrar o banco de dados local. Seus dados
-            originais foram preservados pela transação.
-          </Text>
+          <Text style={styles.errorTitle}>{t.dbError.title}</Text>
+          <Text style={styles.errorSubtitle}>{t.dbError.subtitle}</Text>
 
           {dbState.error && (
             <View style={styles.errorDetailBox}>
-              <Text style={styles.errorDetailLabel}>DETALHE TÉCNICO</Text>
+              <Text style={styles.errorDetailLabel}>{t.dbError.technicalDetail}</Text>
               <Text style={styles.errorDetailText} selectable>
                 {dbState.error}
               </Text>
@@ -125,7 +140,7 @@ export default function RootLayout() {
             activeOpacity={0.8}
           >
             <Ionicons name="refresh" size={18} color="#000000" />
-            <Text style={styles.primaryRetryText}>Tentar novamente</Text>
+            <Text style={styles.primaryRetryText}>{t.dbError.retry}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -134,7 +149,7 @@ export default function RootLayout() {
             activeOpacity={0.8}
           >
             <Ionicons name="download-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.secondaryExportText}>Exportar banco / diagnóstico</Text>
+            <Text style={styles.secondaryExportText}>{t.dbError.exportBtn}</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>

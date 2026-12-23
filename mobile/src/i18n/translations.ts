@@ -187,6 +187,49 @@ export interface TranslationDictionary {
   };
   categories: Record<string, string>;
   equipments: Record<string, string>;
+  dbError: {
+    storageUnavailableMsg: string;
+    shareDbDialogTitle: string;
+    shareDiagDialogTitle: string;
+    diagSavedTitle: string;
+    diagSavedMsg: (uri: string) => string;
+    exportErrorMsg: string;
+    title: string;
+    subtitle: string;
+    technicalDetail: string;
+    retry: string;
+    exportBtn: string;
+  };
+  routines: {
+    headerTitle: string;
+    deleteTitle: string;
+    deleteMsg: (name: string) => string;
+    emptyExercises: string;
+    exercisesBtn: string;
+    startBtn: string;
+    emptyList: string;
+  };
+  createRoutine: {
+    headerTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    descLabel: string;
+    descPlaceholder: string;
+    submitBtn: string;
+    nameRequiredMsg: string;
+    createdMsg: string;
+    saveErrorTitle: string;
+  };
+  createExercise: {
+    headerTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    categoryLabel: string;
+    submitBtn: string;
+    nameRequiredMsg: string;
+    createdMsg: string;
+    saveErrorTitle: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -392,6 +435,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       Oblíquos: 'Oblíquos',
       Lombar: 'Lombar',
       Cardio: 'Cardio',
+      Pernas: 'Pernas',
+      Outro: 'Outro',
     },
     equipments: {
       Barra: 'Barra',
@@ -403,6 +448,50 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       Kettlebell: 'Kettlebell',
       Cardio: 'Cardio',
       Livre: 'Livre',
+    },
+    dbError: {
+      storageUnavailableMsg: 'Armazenamento inacessível para exportar o diagnóstico.',
+      shareDbDialogTitle: 'Exportar Banco SQLite Bruto (GymTracker)',
+      shareDiagDialogTitle: 'Exportar Diagnóstico do GymTracker',
+      diagSavedTitle: 'Diagnóstico Salvo',
+      diagSavedMsg: (uri) => `Arquivo salvo em: ${uri}`,
+      exportErrorMsg: 'Não foi possível exportar o arquivo de diagnóstico.',
+      title: 'Não foi possível abrir seus dados',
+      subtitle:
+        'Ocorreu uma falha ao inicializar ou migrar o banco de dados local. Seus dados originais foram preservados pela transação.',
+      technicalDetail: 'DETALHE TÉCNICO',
+      retry: 'Tentar novamente',
+      exportBtn: 'Exportar banco / diagnóstico',
+    },
+    routines: {
+      headerTitle: 'Minhas Rotinas de Treino',
+      deleteTitle: 'Excluir Treino',
+      deleteMsg: (name) => `Deseja apagar a rotina "${name}"?`,
+      emptyExercises: 'Nenhum exercício vinculado.',
+      exercisesBtn: 'Exercícios',
+      startBtn: 'Iniciar',
+      emptyList: 'Nenhuma rotina cadastrada ainda.',
+    },
+    createRoutine: {
+      headerTitle: 'Novo Treino',
+      nameLabel: 'NOME DO TREINO',
+      namePlaceholder: 'Ex: Treino A - Peito e Tríceps',
+      descLabel: 'DESCRIÇÃO (OPCIONAL)',
+      descPlaceholder: 'Ex: Foco em hipertrofia com descanso de 60s',
+      submitBtn: 'Criar Treino',
+      nameRequiredMsg: 'Por favor, informe o nome do treino.',
+      createdMsg: 'Treino criado com sucesso!',
+      saveErrorTitle: 'Erro ao Salvar',
+    },
+    createExercise: {
+      headerTitle: 'Novo Exercício',
+      nameLabel: 'NOME DO EXERCÍCIO',
+      namePlaceholder: 'Ex: Leg Press 45°',
+      categoryLabel: 'CATEGORIA',
+      submitBtn: 'Criar Exercício',
+      nameRequiredMsg: 'Por favor, informe o nome do exercício.',
+      createdMsg: 'Exercício cadastrado com sucesso!',
+      saveErrorTitle: 'Erro ao Salvar',
     },
   },
   en: {
@@ -607,6 +696,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       Oblíquos: 'Obliques',
       Lombar: 'Lower Back',
       Cardio: 'Cardio',
+      Pernas: 'Legs',
+      Outro: 'Other',
     },
     equipments: {
       Barra: 'Barbell',
@@ -618,6 +709,50 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       Kettlebell: 'Kettlebell',
       Cardio: 'Cardio',
       Livre: 'Free Weight',
+    },
+    dbError: {
+      storageUnavailableMsg: 'Storage is unavailable to export diagnostics.',
+      shareDbDialogTitle: 'Export Raw SQLite Database (GymTracker)',
+      shareDiagDialogTitle: 'Export GymTracker Diagnostics',
+      diagSavedTitle: 'Diagnostics Saved',
+      diagSavedMsg: (uri) => `File saved to: ${uri}`,
+      exportErrorMsg: 'Could not export the diagnostic file.',
+      title: 'Could not open your data',
+      subtitle:
+        'An error occurred while initializing or migrating the local database. Your original data was preserved by the transaction.',
+      technicalDetail: 'TECHNICAL DETAIL',
+      retry: 'Try again',
+      exportBtn: 'Export database / diagnostics',
+    },
+    routines: {
+      headerTitle: 'My Workout Routines',
+      deleteTitle: 'Delete Workout',
+      deleteMsg: (name) => `Do you want to delete the routine "${name}"?`,
+      emptyExercises: 'No exercises linked.',
+      exercisesBtn: 'Exercises',
+      startBtn: 'Start',
+      emptyList: 'No routines created yet.',
+    },
+    createRoutine: {
+      headerTitle: 'New Workout',
+      nameLabel: 'WORKOUT NAME',
+      namePlaceholder: 'e.g. Workout A - Chest & Triceps',
+      descLabel: 'DESCRIPTION (OPTIONAL)',
+      descPlaceholder: 'e.g. Hypertrophy focus with 60s rest',
+      submitBtn: 'Create Workout',
+      nameRequiredMsg: 'Please enter a workout name.',
+      createdMsg: 'Workout created successfully!',
+      saveErrorTitle: 'Save Error',
+    },
+    createExercise: {
+      headerTitle: 'New Exercise',
+      nameLabel: 'EXERCISE NAME',
+      namePlaceholder: 'e.g. 45° Leg Press',
+      categoryLabel: 'CATEGORY',
+      submitBtn: 'Create Exercise',
+      nameRequiredMsg: 'Please enter an exercise name.',
+      createdMsg: 'Exercise created successfully!',
+      saveErrorTitle: 'Save Error',
     },
   },
 };

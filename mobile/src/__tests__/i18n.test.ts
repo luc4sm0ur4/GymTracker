@@ -100,6 +100,8 @@ describe('Internacionalização (pt-BR / en) e Preferência de Idioma', () => {
   });
 
   it('preserva o valor original para categorias/equipamentos customizados ou chaves de protótipo', () => {
+    expect(translateCategory('Pernas', 'en')).toBe('Legs');
+    expect(translateCategory('Outro', 'en')).toBe('Other');
     expect(translateCategory('Categoria Customizada', 'en')).toBe('Categoria Customizada');
     expect(translateEquipment('Elástico', 'en')).toBe('Elástico');
     expect(translateCategory('toString', 'en')).toBe('toString');
