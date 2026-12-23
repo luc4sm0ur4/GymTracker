@@ -24,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: mobile/package-lock.json
 
@@ -32,7 +32,7 @@ jobs:
         run: npm ci
 
       - name: Check formatting (Prettier)
-        run: npx prettier --check "app/**/*.{ts,tsx}" "src/**/*.{ts,tsx}"
+        run: npm run format:check
 
       - name: Typecheck (TypeScript)
         run: npm run typecheck
