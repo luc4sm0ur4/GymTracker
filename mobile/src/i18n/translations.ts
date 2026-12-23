@@ -265,6 +265,31 @@ export interface TranslationDictionary {
     comingSoonTitle: string;
     comingSoonMsg: string;
   };
+  history: {
+    headerTitle: string;
+    completedWorkoutFallback: string;
+    setPrefix: string;
+    noLogs: string;
+    emptyList: string;
+  };
+  bodyWeight: {
+    headerTitle: string;
+    formTitle: string;
+    addBtn: string;
+    notesPlaceholder: string;
+    kpiCurrent: string;
+    kpiDelta: string;
+    kpiMinMax: string;
+    chartTitle: (unit: string) => string;
+    historySectionTitle: string;
+    emptyText: string;
+    invalidValueTitle: string;
+    invalidValueMsg: (unit: string) => string;
+    saveErrorMsg: string;
+    deleteTitle: string;
+    deleteMsg: string;
+    removeBtn: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -568,6 +593,32 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       comingSoonMsg:
         'A importação direta de outros apps estará disponível nas próximas versões.',
     },
+    history: {
+      headerTitle: 'Histórico de Treinos',
+      completedWorkoutFallback: 'Treino Concluído',
+      setPrefix: 'Série',
+      noLogs: 'Nenhum registro de carga salvo nesta sessão.',
+      emptyList: 'Nenhum treino concluído ainda.',
+    },
+    bodyWeight: {
+      headerTitle: 'Peso Corporal',
+      formTitle: 'REGISTRAR PESAGEM',
+      addBtn: 'Registrar',
+      notesPlaceholder: 'Observação opcional (ex.: Em jejum, Pós-treino)',
+      kpiCurrent: 'ATUAL',
+      kpiDelta: 'VARIAÇÃO',
+      kpiMinMax: 'MÍN / MÁX',
+      chartTitle: (unit) => `Histórico Corporal (${unit})`,
+      historySectionTitle: 'HISTÓRICO DE PESAGENS',
+      emptyText:
+        'Nenhuma pesagem registrada ainda. Adicione seu peso acima para acompanhar a evolução.',
+      invalidValueTitle: 'Valor Inválido',
+      invalidValueMsg: (unit) => `Informe um peso válido em ${unit}.`,
+      saveErrorMsg: 'Não foi possível salvar a pesagem.',
+      deleteTitle: 'Excluir Registro',
+      deleteMsg: 'Deseja remover esta pesagem do histórico?',
+      removeBtn: 'Remover',
+    },
   },
   en: {
     tabs: {
@@ -867,6 +918,31 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       resetErrorMsg: 'Failed to reset data.',
       comingSoonTitle: 'Coming Soon',
       comingSoonMsg: 'Direct import from other apps will be available in future versions.',
+    },
+    history: {
+      headerTitle: 'Workout History',
+      completedWorkoutFallback: 'Completed Workout',
+      setPrefix: 'Set',
+      noLogs: 'No weight logs saved in this session.',
+      emptyList: 'No completed workouts yet.',
+    },
+    bodyWeight: {
+      headerTitle: 'Body Weight',
+      formTitle: 'LOG WEIGH-IN',
+      addBtn: 'Log',
+      notesPlaceholder: 'Optional note (e.g. Fasted, Post-workout)',
+      kpiCurrent: 'CURRENT',
+      kpiDelta: 'CHANGE',
+      kpiMinMax: 'MIN / MAX',
+      chartTitle: (unit) => `Body Weight History (${unit})`,
+      historySectionTitle: 'WEIGH-IN HISTORY',
+      emptyText: 'No weigh-ins logged yet. Add your weight above to track progress.',
+      invalidValueTitle: 'Invalid Value',
+      invalidValueMsg: (unit) => `Enter a valid weight in ${unit}.`,
+      saveErrorMsg: 'Could not save the weigh-in.',
+      deleteTitle: 'Delete Entry',
+      deleteMsg: 'Remove this weigh-in from history?',
+      removeBtn: 'Remove',
     },
   },
 };

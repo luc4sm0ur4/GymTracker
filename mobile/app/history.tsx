@@ -12,6 +12,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService, WorkoutSession, SetType } from '../src/services/localDbService';
 import { settingsService, WeightUnit } from '../src/services/settingsService';
+import { useTranslations } from '../src/i18n/useTranslations';
 
 const SET_TYPE_BADGE: Record<
   Exclude<SetType, 'normal'>,
@@ -24,6 +25,7 @@ const SET_TYPE_BADGE: Record<
 
 export default function HistoryScreen() {
   const router = useRouter();
+  const { t, language } = useTranslations();
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export default function HistoryScreen() {
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
-    return date.toLocaleDateString('pt-BR', {
+    return date.toLocaleDateString(language === 'en' ? 'en-US' : 'pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -85,7 +87,7 @@ export default function HistoryScreen() {
         <View style={styles.cardHeader}>
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={styles.routineTitle} numberOfLines={1}>
-              {item.routine_name || 'Treino Concluído'}
+              {item.routine_name || t.history.completedWorkoutFallback}
             </Text>
             <Text style={styles.dateText}>{formatDate(item.start_time)}</Text>
           </View>
@@ -122,7 +124,7 @@ export default function HistoryScreen() {
                 </View>
 
                 <Text style={styles.logDetails}>
-                  Série {log.set_number}:{' '}
+                  {t.history.setPrefix} {log.set_number}:{' '}
                   <Text style={styles.highlight}>
                     {displayWeight} {weightUnit}
                   </Text>{' '}
@@ -132,7 +134,7 @@ export default function HistoryScreen() {
             );
           })
         ) : (
-          <Text style={styles.noLogsText}>Nenhum registro de carga salvo nesta sessão.</Text>
+          <Text style={styles.noLogsText}>{t.history.noLogs}</Text>
         )}
       </TouchableOpacity>
     );
@@ -146,7 +148,7 @@ export default function HistoryScreen() {
           <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Histórico de Treinos</Text>
+        <Text style={styles.headerTitle}>{t.history.headerTitle}</Text>
 
         <TouchableOpacity onPress={() => router.push('/(tabs)/progress')}>
           <Ionicons name="stats-chart" size={22} color="#00ff00" />
@@ -161,9 +163,7 @@ export default function HistoryScreen() {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={
-            <Text style={styles.emptyText}>Nenhum treino concluído ainda.</Text>
-          }
+          ListEmptyComponent={<Text style={styles.emptyText}>{t.history.emptyList}</Text>}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

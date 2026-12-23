@@ -14,9 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { localDbService, BodyWeightLog } from '../src/services/localDbService';
 import { settingsService, WeightUnit } from '../src/services/settingsService';
 import { ProgressChart, ChartDataPoint } from '../src/components/ProgressChart';
+import { useTranslations } from '../src/i18n/useTranslations';
 
 export default function BodyWeightScreen() {
   const router = useRouter();
+  const { t, language } = useTranslations();
   const [logs, setLogs] = useState<BodyWeightLog[]>([]);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [weightInput, setWeightInput] = useState('');
@@ -46,7 +48,7 @@ export default function BodyWeightScreen() {
   const handleAddEntry = () => {
     const parsed = parseFloat(weightInput.replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      Alert.alert('Valor Inválido', `Informe um peso válido em ${weightUnit}.`);
+      Alert.alert(t.bodyWeight.invalidValueTitle, t.bodyWeight.invalidValueMsg(weightUnit));
       return;
     }
 
@@ -58,15 +60,15 @@ export default function BodyWeightScreen() {
       loadData();
     } catch (error) {
       console.error('Erro ao registrar peso corporal:', error);
-      Alert.alert('Erro', 'Não foi possível salvar a pesagem.');
+      Alert.alert(t.common.errorTitle, t.bodyWeight.saveErrorMsg);
     }
   };
 
   const handleDeleteEntry = (entry: BodyWeightLog) => {
-    Alert.alert('Excluir Registro', 'Deseja remover esta pesagem do histórico?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t.bodyWeight.deleteTitle, t.bodyWeight.deleteMsg, [
+      { text: t.common.cancel, style: 'cancel' },
       {
-        text: 'Remover',
+        text: t.bodyWeight.removeBtn,
         style: 'destructive',
         onPress: () => {
           localDbService.deleteBodyWeightLog(entry.id);
@@ -100,17 +102,17 @@ export default function BodyWeightScreen() {
       const year = d.getFullYear().toString().slice(-2);
 
       return {
-        date: `${day}/${month}/${year}`,
-        shortDate: `${day}/${month}`,
+        date: language === 'en' ? `${month}/${day}/${year}` : `${day}/${month}/${year}`,
+        shortDate: language === 'en' ? `${month}/${day}` : `${day}/${month}`,
         value: settingsService.toDisplayWeight(entry.weight_kg, weightUnit),
         secondaryLabel: entry.notes ? entry.notes : undefined,
       };
     });
-  }, [logs, weightUnit]);
+  }, [logs, weightUnit, language]);
 
   const formatDateFull = (iso: string) => {
     const d = new Date(iso);
-    return d.toLocaleDateString('pt-BR', {
+    return d.toLocaleDateString(language === 'en' ? 'en-US' : 'pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -132,14 +134,14 @@ export default function BodyWeightScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Peso Corporal</Text>
+        <Text style={styles.headerTitle}>{t.bodyWeight.headerTitle}</Text>
         <View style={{ width: 26 }} />
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {/* Formulário de Novo Registro */}
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>REGISTRAR PESAGEM</Text>
+          <Text style={styles.formTitle}>{t.bodyWeight.formTitle}</Text>
 
           <View style={styles.formRow}>
             <View style={styles.weightInputBox}>
@@ -156,13 +158,13 @@ export default function BodyWeightScreen() {
 
             <TouchableOpacity style={styles.addBtn} onPress={handleAddEntry}>
               <Ionicons name="add" size={20} color="#000000" />
-              <Text style={styles.addBtnText}>Registrar</Text>
+              <Text style={styles.addBtnText}>{t.bodyWeight.addBtn}</Text>
             </TouchableOpacity>
           </View>
 
           <TextInput
             style={styles.notesInput}
-            placeholder="Observação opcional (ex.: Em jejum, Pós-treino)"
+            placeholder={t.bodyWeight.notesPlaceholder}
             placeholderTextColor="#475569"
             value={notesInput}
             onChangeText={setNotesInput}
@@ -174,14 +176,14 @@ export default function BodyWeightScreen() {
             {/* KPIs */}
             <View style={styles.kpiRow}>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>ATUAL</Text>
+                <Text style={styles.kpiLabel}>{t.bodyWeight.kpiCurrent}</Text>
                 <Text style={[styles.kpiValue, { color: '#38BDF8' }]}>
                   {kpis.current} {weightUnit}
                 </Text>
               </View>
 
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>VARIAÇÃO</Text>
+                <Text style={styles.kpiLabel}>{t.bodyWeight.kpiDelta}</Text>
                 <Text
                   style={[
                     styles.kpiValue,
@@ -196,7 +198,7 @@ export default function BodyWeightScreen() {
               </View>
 
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>MÍN / MÁX</Text>
+                <Text style={styles.kpiLabel}>{t.bodyWeight.kpiMinMax}</Text>
                 <Text style={[styles.kpiValue, { color: '#FFFFFF', fontSize: 13 }]}>
                   {kpis.min} / {kpis.max}
                 </Text>
@@ -209,22 +211,19 @@ export default function BodyWeightScreen() {
                 data={chartData}
                 unit={weightUnit}
                 accentColor="#38BDF8"
-                metricTitle={`Histórico Corporal (${weightUnit})`}
+                metricTitle={t.bodyWeight.chartTitle(weightUnit)}
               />
             </View>
           </>
         )}
 
         {/* Lista de Registros */}
-        <Text style={styles.sectionTitle}>HISTÓRICO DE PESAGENS</Text>
+        <Text style={styles.sectionTitle}>{t.bodyWeight.historySectionTitle}</Text>
 
         {logs.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="scale-outline" size={34} color="#38BDF8" />
-            <Text style={styles.emptyText}>
-              Nenhuma pesagem registrada ainda. Adicione seu peso acima para acompanhar a
-              evolução.
-            </Text>
+            <Text style={styles.emptyText}>{t.bodyWeight.emptyText}</Text>
           </View>
         ) : (
           logs.map((entry) => {
