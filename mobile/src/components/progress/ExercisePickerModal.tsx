@@ -11,6 +11,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { ExerciseMediaPreview } from '../ExerciseMediaPreview';
 import { ProgressExerciseOption } from '../../utils/progressAnalytics';
+import { translateCategory } from '../../i18n/translations';
+import { useTranslations } from '../../i18n/useTranslations';
 
 interface ExercisePickerModalProps {
   visible: boolean;
@@ -27,6 +29,7 @@ export function ExercisePickerModal({
   onSelect,
   onClose,
 }: ExercisePickerModalProps) {
+  const { t, language } = useTranslations();
   const [pickerSearch, setPickerSearch] = useState('');
 
   useEffect(() => {
@@ -40,9 +43,11 @@ export function ExercisePickerModal({
     if (!q) return exercises;
     return exercises.filter(
       (item) =>
-        item.exercise_name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
+        item.exercise_name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        translateCategory(item.category, language).toLowerCase().includes(q)
     );
-  }, [exercises, pickerSearch]);
+  }, [exercises, pickerSearch, language]);
 
   const handleChoose = (item: ProgressExerciseOption) => {
     setPickerSearch('');
@@ -54,7 +59,7 @@ export function ExercisePickerModal({
       <View style={styles.modalOverlay}>
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Selecionar Exercício</Text>
+            <Text style={styles.modalTitle}>{t.progress.pickerTitle}</Text>
             <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose}>
               <Ionicons name="close" size={22} color="#94A3B8" />
             </TouchableOpacity>
@@ -64,7 +69,7 @@ export function ExercisePickerModal({
             <Ionicons name="search" size={17} color="#64748B" />
             <TextInput
               style={styles.modalSearchInput}
-              placeholder="Buscar exercício com histórico..."
+              placeholder={t.progress.pickerSearchPlaceholder}
               placeholderTextColor="#64748B"
               value={pickerSearch}
               onChangeText={setPickerSearch}
@@ -90,8 +95,8 @@ export function ExercisePickerModal({
                   <View style={styles.pickerRowInfo}>
                     <Text style={styles.pickerRowName}>{item.exercise_name}</Text>
                     <Text style={styles.pickerRowMeta}>
-                      {item.category} • {item.session_count}{' '}
-                      {item.session_count === 1 ? 'sessão' : 'sessões'}
+                      {translateCategory(item.category, language)} •{' '}
+                      {t.progress.sessionCountShort(item.session_count)}
                     </Text>
                   </View>
                   {isSelected && (

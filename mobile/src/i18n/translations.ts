@@ -360,6 +360,15 @@ export interface TranslationDictionary {
     chartTitleMaxWeight: string;
     chartTitle1Rm: (formulaLabel: string) => string;
     chartTitleVolume: string;
+    kpiMaxPr: string;
+    kpiMaxVol: string;
+    historySectionTitle: string;
+    growthSinceStart: (pct: number) => string;
+    historyEntryMeta: (est1Rm: number, volume: number, unit: string) => string;
+    pickerTitle: string;
+    pickerSearchPlaceholder: string;
+    sessionCountShort: (count: number) => string;
+    chartSetsCount: (count: number) => string;
   };
   progression: {
     headerTitle: string;
@@ -789,6 +798,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       chartTitleMaxWeight: 'Carga Máxima',
       chartTitle1Rm: (formulaLabel) => `1RM Estimado (${formulaLabel})`,
       chartTitleVolume: 'Volume Total da Sessão',
+      kpiMaxPr: 'PR MÁXIMO',
+      kpiMaxVol: 'VOL. MÁX',
+      historySectionTitle: 'HISTÓRICO DE SESSÕES',
+      growthSinceStart: (pct) => `${pct > 0 ? '+' : ''}${pct}% desde o início`,
+      historyEntryMeta: (est1Rm, volume, unit) =>
+        `1RM est.: ${est1Rm} ${unit} • Volume: ${volume} ${unit}`,
+      pickerTitle: 'Selecionar Exercício',
+      pickerSearchPlaceholder: 'Buscar exercício com histórico...',
+      sessionCountShort: (count) => (count === 1 ? '1 sessão' : `${count} sessões`),
+      chartSetsCount: (count) => (count === 1 ? '1 série' : `${count} séries`),
     },
     progression: {
       headerTitle: 'Estatísticas & Evolução',
@@ -1217,6 +1236,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       chartTitleMaxWeight: 'Max Weight',
       chartTitle1Rm: (formulaLabel) => `Estimated 1RM (${formulaLabel})`,
       chartTitleVolume: 'Total Session Volume',
+      kpiMaxPr: 'MAX PR',
+      kpiMaxVol: 'MAX VOL.',
+      historySectionTitle: 'SESSION HISTORY',
+      growthSinceStart: (pct) => `${pct > 0 ? '+' : ''}${pct}% since start`,
+      historyEntryMeta: (est1Rm, volume, unit) =>
+        `Est. 1RM: ${est1Rm} ${unit} • Volume: ${volume} ${unit}`,
+      pickerTitle: 'Select Exercise',
+      pickerSearchPlaceholder: 'Search exercise with history...',
+      sessionCountShort: (count) => (count === 1 ? '1 session' : `${count} sessions`),
+      chartSetsCount: (count) => (count === 1 ? '1 set' : `${count} sets`),
     },
     progression: {
       headerTitle: 'Stats & Progression',

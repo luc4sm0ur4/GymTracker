@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { WeightUnit } from '../../services/settingsService';
 import { NormalizedHistoryEntry } from '../../utils/progressAnalytics';
+import { useTranslations } from '../../i18n/useTranslations';
 
 interface ProgressSessionHistoryListProps {
   history: NormalizedHistoryEntry[];
@@ -17,17 +18,18 @@ export function ProgressSessionHistoryList({
   growthPct,
   weightUnit,
 }: ProgressSessionHistoryListProps) {
+  const { t } = useTranslations();
   const reversedHistory = useMemo(() => [...history].reverse(), [history]);
 
   return (
     <>
       <View style={styles.historyHeaderRow}>
-        <Text style={styles.sectionTitle}>HISTÓRICO DE SESSÕES</Text>
+        <Text style={styles.sectionTitle}>{t.progress.historySectionTitle}</Text>
         {history.length >= 2 && growthPct !== 0 && (
           <Text
             style={[styles.growthBadgeText, { color: growthPct > 0 ? '#00ff00' : '#F87171' }]}
           >
-            {growthPct > 0 ? `+${growthPct}%` : `${growthPct}%`} desde o início
+            {t.progress.growthSinceStart(growthPct)}
           </Text>
         )}
       </View>
@@ -51,8 +53,7 @@ export function ProgressSessionHistoryList({
                 )}
               </View>
               <Text style={styles.historySubText}>
-                1RM est.: {item.estimated1RM} {weightUnit} • Volume: {item.totalVolume}{' '}
-                {weightUnit}
+                {t.progress.historyEntryMeta(item.estimated1RM, item.totalVolume, weightUnit)}
               </Text>
             </View>
           </View>

@@ -45,12 +45,12 @@ export default function ProgressTabScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
 
   const loadHistoryForExercise = useCallback(
-    (exerciseId: number, unit: WeightUnit, formula: OneRmFormula) => {
+    (exerciseId: number, unit: WeightUnit, formula: OneRmFormula, lang: 'pt-BR' | 'en') => {
       try {
         const rawHistory = localDbService.getExerciseProgressHistory(
           exerciseId
         ) as unknown as Record<string, unknown>[];
-        setHistory(normalizeExerciseHistory(rawHistory, unit, formula));
+        setHistory(normalizeExerciseHistory(rawHistory, unit, formula, lang));
       } catch (error) {
         console.error('Erro ao carregar histórico do exercício:', error);
         setHistory([]);
@@ -86,7 +86,12 @@ export default function ProgressTabScreen() {
         const target = stillExists || options[0];
         selectedExerciseIdRef.current = target.exercise_id;
         setSelectedExercise(target);
-        loadHistoryForExercise(target.exercise_id, prefs.weightUnit, prefs.oneRmFormula);
+        loadHistoryForExercise(
+          target.exercise_id,
+          prefs.weightUnit,
+          prefs.oneRmFormula,
+          language
+        );
       } else {
         selectedExerciseIdRef.current = null;
         setSelectedExercise(null);
@@ -97,7 +102,7 @@ export default function ProgressTabScreen() {
     } finally {
       setLoading(false);
     }
-  }, [loadHistoryForExercise, t.progress.exerciseFallback]);
+  }, [loadHistoryForExercise, t.progress.exerciseFallback, language]);
 
   useFocusEffect(
     useCallback(() => {
@@ -108,15 +113,18 @@ export default function ProgressTabScreen() {
   const handleSelectExercise = (option: ProgressExerciseOption) => {
     selectedExerciseIdRef.current = option.exercise_id;
     setSelectedExercise(option);
-    loadHistoryForExercise(option.exercise_id, weightUnit, oneRmFormula);
+    loadHistoryForExercise(option.exercise_id, weightUnit, oneRmFormula, language);
     setPickerVisible(false);
   };
 
   const kpis = useMemo(() => computeProgressKpis(history), [history]);
 
   const chartData: ChartDataPoint[] = useMemo(
-    () => buildProgressChartData(history, selectedMetric),
-    [history, selectedMetric]
+    () =>
+      buildProgressChartData(history, selectedMetric, {
+        setsCountLabel: t.progress.chartSetsCount,
+      }),
+    [history, selectedMetric, t.progress.chartSetsCount]
   );
 
   const metricConfig = useMemo(() => {
