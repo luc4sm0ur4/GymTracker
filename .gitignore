@@ -24,6 +24,7 @@ ios/
 *.mobileprovision
 credentials.json
 *.orig.*
+*.sha256
 
 # TypeScript & Caches
 *.tsbuildinfo
