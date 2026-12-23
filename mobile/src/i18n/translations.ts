@@ -346,6 +346,21 @@ export interface TranslationDictionary {
     colType: string;
     colReps: string;
   };
+  progress: {
+    headerTitle: string;
+    exercisesWithHistory: (count: number) => string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    exerciseFallback: string;
+    selectedExerciseEyebrow: string;
+    sessionsRecorded: (count: number) => string;
+    tabMaxWeight: string;
+    tabEstimated1Rm: string;
+    tabVolume: string;
+    chartTitleMaxWeight: string;
+    chartTitle1Rm: (formulaLabel: string) => string;
+    chartTitleVolume: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -736,6 +751,24 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       colType: 'TIPO',
       colReps: 'REPS',
     },
+    progress: {
+      headerTitle: 'Progresso',
+      exercisesWithHistory: (count) =>
+        count === 1 ? '1 exercício com histórico' : `${count} exercícios com histórico`,
+      emptyTitle: 'Nenhum dado de treino ainda',
+      emptySubtitle:
+        'Inicie e conclua uma sessão de treino na aba Treinos para desbloquear os gráficos de carga, 1RM estimado e volume.',
+      exerciseFallback: 'Exercício',
+      selectedExerciseEyebrow: 'EXERCÍCIO SELECIONADO',
+      sessionsRecorded: (count) =>
+        count === 1 ? '1 sessão registrada' : `${count} sessões registradas`,
+      tabMaxWeight: 'Carga Máx.',
+      tabEstimated1Rm: '1RM Est.',
+      tabVolume: 'Volume',
+      chartTitleMaxWeight: 'Carga Máxima',
+      chartTitle1Rm: (formulaLabel) => `1RM Estimado (${formulaLabel})`,
+      chartTitleVolume: 'Volume Total da Sessão',
+    },
   },
   en: {
     tabs: {
@@ -1119,6 +1152,24 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       legendTitle: 'Tap the set tag to change it:',
       colType: 'TYPE',
       colReps: 'REPS',
+    },
+    progress: {
+      headerTitle: 'Progress',
+      exercisesWithHistory: (count) =>
+        count === 1 ? '1 exercise with history' : `${count} exercises with history`,
+      emptyTitle: 'No workout data yet',
+      emptySubtitle:
+        'Start and finish a workout session on the Workouts tab to unlock weight, estimated 1RM, and volume charts.',
+      exerciseFallback: 'Exercise',
+      selectedExerciseEyebrow: 'SELECTED EXERCISE',
+      sessionsRecorded: (count) =>
+        count === 1 ? '1 session logged' : `${count} sessions logged`,
+      tabMaxWeight: 'Max Weight',
+      tabEstimated1Rm: 'Est. 1RM',
+      tabVolume: 'Volume',
+      chartTitleMaxWeight: 'Max Weight',
+      chartTitle1Rm: (formulaLabel) => `Estimated 1RM (${formulaLabel})`,
+      chartTitleVolume: 'Total Session Volume',
     },
   },
 };

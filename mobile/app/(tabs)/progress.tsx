@@ -24,9 +24,12 @@ import {
   computeProgressKpis,
   buildProgressChartData,
 } from '../../src/utils/progressAnalytics';
+import { translateCategory } from '../../src/i18n/translations';
+import { useTranslations } from '../../src/i18n/useTranslations';
 
 export default function ProgressTabScreen() {
   const router = useRouter();
+  const { t, language } = useTranslations();
   const [loading, setLoading] = useState(true);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [oneRmFormula, setOneRmFormula] = useState<OneRmFormula>('epley');
@@ -69,7 +72,7 @@ export default function ProgressTabScreen() {
 
       const options: ProgressExerciseOption[] = rawList.map((row) => ({
         exercise_id: Number(row.exercise_id ?? row.id),
-        exercise_name: String(row.exercise_name ?? row.name ?? 'Exercício'),
+        exercise_name: String(row.exercise_name ?? row.name ?? t.progress.exerciseFallback),
         category: String(row.category ?? 'Geral'),
         session_count: Number(row.session_count ?? row.sessions ?? 1),
       }));
@@ -94,7 +97,7 @@ export default function ProgressTabScreen() {
     } finally {
       setLoading(false);
     }
-  }, [loadHistoryForExercise]);
+  }, [loadHistoryForExercise, t.progress.exerciseFallback]);
 
   useFocusEffect(
     useCallback(() => {
@@ -120,16 +123,16 @@ export default function ProgressTabScreen() {
     const formulaLabel = settingsService.getOneRmFormulaLabel(oneRmFormula);
     if (selectedMetric === 'estimated_1rm') {
       return {
-        title: `1RM Estimado (${formulaLabel})`,
+        title: t.progress.chartTitle1Rm(formulaLabel),
         color: '#38BDF8',
         unit: weightUnit,
       };
     }
     if (selectedMetric === 'total_volume') {
-      return { title: 'Volume Total da Sessão', color: '#A855F7', unit: weightUnit };
+      return { title: t.progress.chartTitleVolume, color: '#A855F7', unit: weightUnit };
     }
-    return { title: 'Carga Máxima', color: '#00ff00', unit: weightUnit };
-  }, [selectedMetric, weightUnit, oneRmFormula]);
+    return { title: t.progress.chartTitleMaxWeight, color: '#00ff00', unit: weightUnit };
+  }, [selectedMetric, weightUnit, oneRmFormula, t]);
 
   if (loading) {
     return (
@@ -146,12 +149,9 @@ export default function ProgressTabScreen() {
         <View style={styles.headerLeft}>
           <Ionicons name="stats-chart" size={22} color="#00ff00" />
           <View>
-            <Text style={styles.headerTitle}>Progresso</Text>
+            <Text style={styles.headerTitle}>{t.progress.headerTitle}</Text>
             <Text style={styles.headerSubtitle}>
-              {availableExercises.length}{' '}
-              {availableExercises.length === 1
-                ? 'exercício com histórico'
-                : 'exercícios com histórico'}
+              {t.progress.exercisesWithHistory(availableExercises.length)}
             </Text>
           </View>
         </View>
@@ -166,11 +166,8 @@ export default function ProgressTabScreen() {
           <View style={styles.globalEmptyIcon}>
             <Ionicons name="barbell-outline" size={42} color="#00ff00" />
           </View>
-          <Text style={styles.globalEmptyTitle}>Nenhum dado de treino ainda</Text>
-          <Text style={styles.globalEmptySub}>
-            Inicie e conclua uma sessão de treino na aba Treinos para desbloquear os gráficos
-            de carga, 1RM estimado e volume.
-          </Text>
+          <Text style={styles.globalEmptyTitle}>{t.progress.emptyTitle}</Text>
+          <Text style={styles.globalEmptySub}>{t.progress.emptySubtitle}</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
@@ -189,13 +186,15 @@ export default function ProgressTabScreen() {
               />
 
               <View style={styles.selectorInfo}>
-                <Text style={styles.selectorEyebrow}>EXERCÍCIO SELECIONADO</Text>
+                <Text style={styles.selectorEyebrow}>
+                  {t.progress.selectedExerciseEyebrow}
+                </Text>
                 <Text style={styles.selectorName} numberOfLines={1}>
                   {selectedExercise.exercise_name}
                 </Text>
                 <Text style={styles.selectorMeta}>
-                  {selectedExercise.category} • {history.length}{' '}
-                  {history.length === 1 ? 'sessão registrada' : 'sessões registradas'}
+                  {translateCategory(selectedExercise.category, language)} •{' '}
+                  {t.progress.sessionsRecorded(history.length)}
                 </Text>
               </View>
 
@@ -250,7 +249,7 @@ export default function ProgressTabScreen() {
                     selectedMetric === 'max_weight' && { color: '#00ff00' },
                   ]}
                 >
-                  Carga Máx.
+                  {t.progress.tabMaxWeight}
                 </Text>
               </TouchableOpacity>
 
@@ -267,7 +266,7 @@ export default function ProgressTabScreen() {
                     selectedMetric === 'estimated_1rm' && { color: '#38BDF8' },
                   ]}
                 >
-                  1RM Est.
+                  {t.progress.tabEstimated1Rm}
                 </Text>
               </TouchableOpacity>
 
@@ -284,7 +283,7 @@ export default function ProgressTabScreen() {
                     selectedMetric === 'total_volume' && { color: '#A855F7' },
                   ]}
                 >
-                  Volume
+                  {t.progress.tabVolume}
                 </Text>
               </TouchableOpacity>
             </View>
