@@ -12,6 +12,8 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { localDbService, Exercise, ProgressionLog } from '../src/services/localDbService';
+import { translateCategory } from '../src/i18n/translations';
+import { useTranslations } from '../src/i18n/useTranslations';
 
 type PeriodFilter = '1M' | '3M' | '1A' | 'Geral';
 type SortOrder = 'alphabetical' | 'category';
@@ -33,6 +35,7 @@ const ALL_EXERCISES_ITEM: Exercise = {
 
 export default function ProgressionScreen() {
   const router = useRouter();
+  const { t, language } = useTranslations();
 
   const [exercises, setExercises] = useState<Exercise[]>([ALL_EXERCISES_ITEM]);
   const [selectedExerciseId, setSelectedExerciseId] = useState<number>(0);
@@ -87,8 +90,11 @@ export default function ProgressionScreen() {
     const query = searchQuery.toLowerCase().trim();
     const filtered = exercises.filter((ex) => {
       if (ex.id === 0) return true;
+      const translatedCat = translateCategory(ex.category, language).toLowerCase();
       return (
-        ex.name.toLowerCase().includes(query) || ex.category.toLowerCase().includes(query)
+        ex.name.toLowerCase().includes(query) ||
+        ex.category.toLowerCase().includes(query) ||
+        translatedCat.includes(query)
       );
     });
 
@@ -97,7 +103,7 @@ export default function ProgressionScreen() {
       if (b.id === 0) return 1;
       return a.name.localeCompare(b.name);
     });
-  }, [exercises, searchQuery]);
+  }, [exercises, searchQuery, language]);
 
   // Agrupamento por Categoria para o modo "Categoria"
   const exercisesByCategory = useMemo(() => {
@@ -107,8 +113,11 @@ export default function ProgressionScreen() {
     exercises.forEach((ex) => {
       if (ex.id === 0) return;
 
+      const translatedCat = translateCategory(ex.category, language).toLowerCase();
       const matchesQuery =
-        ex.name.toLowerCase().includes(query) || ex.category.toLowerCase().includes(query);
+        ex.name.toLowerCase().includes(query) ||
+        ex.category.toLowerCase().includes(query) ||
+        translatedCat.includes(query);
 
       if (matchesQuery) {
         if (!map[ex.category]) {
@@ -119,14 +128,17 @@ export default function ProgressionScreen() {
     });
 
     return map;
-  }, [exercises, searchQuery]);
+  }, [exercises, searchQuery, language]);
 
   // Categorias disponíveis filtradas
   const categoryKeys = useMemo(() => {
-    return Object.keys(exercisesByCategory).sort((a, b) => a.localeCompare(b));
-  }, [exercisesByCategory]);
+    const locale = language === 'en' ? 'en-US' : 'pt-BR';
+    return Object.keys(exercisesByCategory).sort((a, b) =>
+      translateCategory(a, language).localeCompare(translateCategory(b, language), locale)
+    );
+  }, [exercisesByCategory, language]);
 
-  // CORREÇÃO DO BUG: Filtro de logs ajustado para '1A' e 'Geral'
+  // Filtro de logs ajustado para '1A' e 'Geral'
   const filteredLogs = useMemo(() => {
     if (period === 'Geral') return logs;
 
@@ -197,7 +209,7 @@ export default function ProgressionScreen() {
 
   const formatDate = (isoString: string) => {
     const date = new Date(isoString);
-    return date.toLocaleDateString('pt-BR', {
+    return date.toLocaleDateString(language === 'en' ? 'en-US' : 'pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -221,8 +233,8 @@ export default function ProgressionScreen() {
           <Ionicons name="close" size={28} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>Estatísticas & Evolução</Text>
-          <Text style={styles.headerSubtitle}>Análises do GymTracker</Text>
+          <Text style={styles.headerTitle}>{t.progression.headerTitle}</Text>
+          <Text style={styles.headerSubtitle}>{t.progression.headerSubtitle}</Text>
         </View>
         <View style={{ width: 36 }} />
       </View>
@@ -236,7 +248,7 @@ export default function ProgressionScreen() {
             onPress={() => setPeriod(p)}
           >
             <Text style={[styles.periodTabText, period === p && styles.periodTabTextActive]}>
-              {p}
+              {t.progression.periodLabels[p]}
             </Text>
           </TouchableOpacity>
         ))}
@@ -254,10 +266,13 @@ export default function ProgressionScreen() {
               <Ionicons name="funnel" size={18} color="#00ff00" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.filterTriggerLabel}>EXERCÍCIO SELECIONADO</Text>
+              <Text style={styles.filterTriggerLabel}>
+                {t.progress.selectedExerciseEyebrow}
+              </Text>
               <Text style={styles.filterTriggerValue} numberOfLines={1}>
-                {selectedExerciseObj.name}{' '}
-                {selectedExerciseObj.id !== 0 ? `(${selectedExerciseObj.category})` : ''}
+                {selectedExerciseObj.id === 0
+                  ? t.progression.allExercisesLabel
+                  : `${selectedExerciseObj.name} (${translateCategory(selectedExerciseObj.category, language)})`}
               </Text>
             </View>
           </View>
@@ -275,7 +290,7 @@ export default function ProgressionScreen() {
               <View style={styles.kpiHeader}>
                 <Ionicons name="trophy-outline" size={18} color="#FFD700" />
                 <Text style={styles.kpiLabel}>
-                  {isAllMode ? 'MAIOR CARGA GERAL' : 'CARGA MÁXIMA'}
+                  {isAllMode ? t.progression.kpiMaxWeightAll : t.progression.kpiMaxWeight}
                 </Text>
               </View>
               <Text style={styles.kpiValue}>
@@ -286,7 +301,7 @@ export default function ProgressionScreen() {
             <View style={styles.kpiCard}>
               <View style={styles.kpiHeader}>
                 <Ionicons name="flash-outline" size={18} color="#00ff00" />
-                <Text style={styles.kpiLabel}>1RM ESTIMADO</Text>
+                <Text style={styles.kpiLabel}>{t.progression.kpiEstimated1Rm}</Text>
               </View>
               <Text style={styles.kpiValue}>
                 {stats.max1RM} <Text style={styles.kpiUnit}>kg</Text>
@@ -296,7 +311,7 @@ export default function ProgressionScreen() {
             <View style={styles.kpiCard}>
               <View style={styles.kpiHeader}>
                 <Ionicons name="barbell-outline" size={18} color="#38BDF8" />
-                <Text style={styles.kpiLabel}>VOLUME TOTAL</Text>
+                <Text style={styles.kpiLabel}>{t.progression.kpiTotalVolume}</Text>
               </View>
               <Text style={styles.kpiValue}>{formatVolume(stats.totalVolume)}</Text>
             </View>
@@ -304,7 +319,7 @@ export default function ProgressionScreen() {
             <View style={styles.kpiCard}>
               <View style={styles.kpiHeader}>
                 <Ionicons name="repeat-outline" size={18} color="#A855F7" />
-                <Text style={styles.kpiLabel}>SÉRIES / TREINOS</Text>
+                <Text style={styles.kpiLabel}>{t.progression.kpiSetsWorkouts}</Text>
               </View>
               <Text style={styles.kpiValue}>
                 {stats.totalSets} <Text style={styles.kpiUnit}>({stats.totalSessions}x)</Text>
@@ -313,15 +328,13 @@ export default function ProgressionScreen() {
           </View>
 
           <Text style={styles.sectionTitle}>
-            {isAllMode ? 'Histórico Geral Unificado' : 'Histórico do Exercício'}
+            {isAllMode ? t.progression.historyTitleAll : t.progression.historyTitleExercise}
           </Text>
 
           {groupedSessions.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="analytics-outline" size={48} color="#334155" />
-              <Text style={styles.emptyText}>
-                Nenhum treino registrado para o período e exercício selecionados.
-              </Text>
+              <Text style={styles.emptyText}>{t.progression.emptyText}</Text>
             </View>
           ) : (
             groupedSessions.map((session, index) => {
@@ -334,7 +347,7 @@ export default function ProgressionScreen() {
                     <View>
                       <Text style={styles.sessionDate}>{formatDate(session.date)}</Text>
                       <Text style={styles.sessionRoutine}>
-                        {session.routine_name || 'Treino Livre'}
+                        {session.routine_name || t.progression.freeWorkoutFallback}
                       </Text>
                     </View>
 
@@ -379,7 +392,9 @@ export default function ProgressionScreen() {
                           {isAllMode && (
                             <Text style={styles.exerciseNameLabel}>{set.exercise_name}</Text>
                           )}
-                          <Text style={styles.setText}>Série {set.set_number}</Text>
+                          <Text style={styles.setText}>
+                            {t.history.setPrefix} {set.set_number}
+                          </Text>
                         </View>
 
                         <View style={styles.setDataGroup}>
@@ -410,7 +425,7 @@ export default function ProgressionScreen() {
           <View style={styles.modalContainer}>
             {/* Cabeçalho do Modal */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filtrar Exercício</Text>
+              <Text style={styles.modalTitle}>{t.progression.filterModalTitle}</Text>
               <TouchableOpacity onPress={() => setIsFilterModalOpen(false)}>
                 <Ionicons name="close" size={26} color="#FFFFFF" />
               </TouchableOpacity>
@@ -421,7 +436,7 @@ export default function ProgressionScreen() {
               <Ionicons name="search" size={20} color="#64748B" />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Pesquisar exercício ou categoria..."
+                placeholder={t.progression.searchPlaceholder}
                 placeholderTextColor="#64748B"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -435,7 +450,7 @@ export default function ProgressionScreen() {
 
             {/* Alternador de Ordenação (Categoria vs A-Z) */}
             <View style={styles.sortToggleRow}>
-              <Text style={styles.sortLabel}>VISUALIZAÇÃO:</Text>
+              <Text style={styles.sortLabel}>{t.progression.viewLabel}</Text>
               <View style={styles.sortBtnGroup}>
                 <TouchableOpacity
                   style={[styles.sortBtn, sortOrder === 'category' && styles.sortBtnActive]}
@@ -447,7 +462,7 @@ export default function ProgressionScreen() {
                       sortOrder === 'category' && styles.sortBtnTextActive,
                     ]}
                   >
-                    Categorias
+                    {t.progression.sortCategories}
                   </Text>
                 </TouchableOpacity>
 
@@ -487,10 +502,10 @@ export default function ProgressionScreen() {
                       selectedExerciseId === 0 && styles.modalItemNameActive,
                     ]}
                   >
-                    Todos (Visão Geral)
+                    {t.progression.allExercisesLabel}
                   </Text>
                   <Text style={styles.modalItemCategory}>
-                    Métricas consolidadas de todos os treinos
+                    {t.progression.allExercisesSubtitle}
                   </Text>
                 </View>
                 {selectedExerciseId === 0 && (
@@ -500,7 +515,7 @@ export default function ProgressionScreen() {
 
               {sortOrder === 'category' ? (
                 categoryKeys.length === 0 ? (
-                  <Text style={styles.modalEmptyText}>Nenhuma categoria encontrada.</Text>
+                  <Text style={styles.modalEmptyText}>{t.progression.noCategoriesFound}</Text>
                 ) : (
                   categoryKeys.map((cat) => {
                     const isExpanded =
@@ -516,7 +531,9 @@ export default function ProgressionScreen() {
                         >
                           <View style={styles.categoryTitleGroup}>
                             <Ionicons name="folder-open-outline" size={18} color="#00ff00" />
-                            <Text style={styles.categoryHeaderText}>{cat}</Text>
+                            <Text style={styles.categoryHeaderText}>
+                              {translateCategory(cat, language)}
+                            </Text>
                             <View style={styles.countBadge}>
                               <Text style={styles.countBadgeText}>{catExercises.length}</Text>
                             </View>
@@ -591,7 +608,9 @@ export default function ProgressionScreen() {
                           >
                             {item.name}
                           </Text>
-                          <Text style={styles.modalItemCategory}>{item.category}</Text>
+                          <Text style={styles.modalItemCategory}>
+                            {translateCategory(item.category, language)}
+                          </Text>
                         </View>
                         {isSelected && (
                           <Ionicons name="checkmark-circle" size={22} color="#00ff00" />

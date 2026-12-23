@@ -361,6 +361,27 @@ export interface TranslationDictionary {
     chartTitle1Rm: (formulaLabel: string) => string;
     chartTitleVolume: string;
   };
+  progression: {
+    headerTitle: string;
+    headerSubtitle: string;
+    periodLabels: Record<'1M' | '3M' | '1A' | 'Geral', string>;
+    allExercisesLabel: string;
+    allExercisesSubtitle: string;
+    kpiMaxWeightAll: string;
+    kpiMaxWeight: string;
+    kpiEstimated1Rm: string;
+    kpiTotalVolume: string;
+    kpiSetsWorkouts: string;
+    historyTitleAll: string;
+    historyTitleExercise: string;
+    emptyText: string;
+    freeWorkoutFallback: string;
+    filterModalTitle: string;
+    searchPlaceholder: string;
+    viewLabel: string;
+    sortCategories: string;
+    noCategoriesFound: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -769,6 +790,32 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       chartTitle1Rm: (formulaLabel) => `1RM Estimado (${formulaLabel})`,
       chartTitleVolume: 'Volume Total da Sessão',
     },
+    progression: {
+      headerTitle: 'Estatísticas & Evolução',
+      headerSubtitle: 'Análises do GymTracker',
+      periodLabels: {
+        '1M': '1M',
+        '3M': '3M',
+        '1A': '1A',
+        Geral: 'Geral',
+      },
+      allExercisesLabel: 'Todos (Visão Geral)',
+      allExercisesSubtitle: 'Métricas consolidadas de todos os treinos',
+      kpiMaxWeightAll: 'MAIOR CARGA GERAL',
+      kpiMaxWeight: 'CARGA MÁXIMA',
+      kpiEstimated1Rm: '1RM ESTIMADO',
+      kpiTotalVolume: 'VOLUME TOTAL',
+      kpiSetsWorkouts: 'SÉRIES / TREINOS',
+      historyTitleAll: 'Histórico Geral Unificado',
+      historyTitleExercise: 'Histórico do Exercício',
+      emptyText: 'Nenhum treino registrado para o período e exercício selecionados.',
+      freeWorkoutFallback: 'Treino Livre',
+      filterModalTitle: 'Filtrar Exercício',
+      searchPlaceholder: 'Pesquisar exercício ou categoria...',
+      viewLabel: 'VISUALIZAÇÃO:',
+      sortCategories: 'Categorias',
+      noCategoriesFound: 'Nenhuma categoria encontrada.',
+    },
   },
   en: {
     tabs: {
@@ -1170,6 +1217,32 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       chartTitleMaxWeight: 'Max Weight',
       chartTitle1Rm: (formulaLabel) => `Estimated 1RM (${formulaLabel})`,
       chartTitleVolume: 'Total Session Volume',
+    },
+    progression: {
+      headerTitle: 'Stats & Progression',
+      headerSubtitle: 'GymTracker Analytics',
+      periodLabels: {
+        '1M': '1M',
+        '3M': '3M',
+        '1A': '1Y',
+        Geral: 'All',
+      },
+      allExercisesLabel: 'All (Overview)',
+      allExercisesSubtitle: 'Consolidated metrics across all workouts',
+      kpiMaxWeightAll: 'OVERALL MAX WEIGHT',
+      kpiMaxWeight: 'MAX WEIGHT',
+      kpiEstimated1Rm: 'ESTIMATED 1RM',
+      kpiTotalVolume: 'TOTAL VOLUME',
+      kpiSetsWorkouts: 'SETS / WORKOUTS',
+      historyTitleAll: 'Unified Workout History',
+      historyTitleExercise: 'Exercise History',
+      emptyText: 'No workouts logged for the selected period and exercise.',
+      freeWorkoutFallback: 'Free Workout',
+      filterModalTitle: 'Filter Exercise',
+      searchPlaceholder: 'Search exercise or category...',
+      viewLabel: 'VIEW:',
+      sortCategories: 'Categories',
+      noCategoriesFound: 'No categories found.',
     },
   },
 };
