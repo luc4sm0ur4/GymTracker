@@ -8,9 +8,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { localDbService } from '../../src/services/localDbService';
 import { settingsService, DEFAULT_SETTINGS } from '../../src/services/settingsService';
 import { createPreRestoreSafetyBackup } from '../../src/services/backupStorageService';
+import { useTranslations } from '../../src/i18n/useTranslations';
 
 export default function DataBackupScreen() {
   const router = useRouter();
+  const { t } = useTranslations();
 
   const readPickedFileContent = async (fileUri: string): Promise<string> => {
     try {
@@ -42,10 +44,7 @@ export default function DataBackupScreen() {
       const baseDir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
 
       if (!baseDir) {
-        Alert.alert(
-          'Erro de Armazenamento',
-          'Não foi possível acessar a pasta de arquivos do dispositivo.'
-        );
+        Alert.alert(t.dataBackup.storageErrorTitle, t.dataBackup.storageErrorMsg);
         return;
       }
 
@@ -60,15 +59,15 @@ export default function DataBackupScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri, {
           mimeType: 'application/json',
-          dialogTitle: 'Exportar Backup do GymTracker',
+          dialogTitle: t.dataBackup.exportDialogTitle,
           UTI: 'public.json',
         });
       } else {
-        Alert.alert('Backup Criado', `Arquivo salvo em: ${fileUri}`);
+        Alert.alert(t.dataBackup.backupCreatedTitle, t.dataBackup.backupCreatedMsg(fileUri));
       }
     } catch (error) {
       console.error('Erro ao exportar backup:', error);
-      Alert.alert('Erro', 'Não foi possível gerar o arquivo de backup.');
+      Alert.alert(t.common.errorTitle, t.dataBackup.exportErrorMsg);
     }
   };
 
@@ -86,123 +85,111 @@ export default function DataBackupScreen() {
       const content = await readPickedFileContent(fileUri);
       const parsedData = JSON.parse(content);
 
-      Alert.alert(
-        'Restaurar Backup',
-        'A importação irá substituir os exercícios, rotinas e histórico atuais. Um backup automático de segurança do estado atual será salvo antes da restauração. Deseja continuar?',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Restaurar',
-            style: 'destructive',
-            onPress: async () => {
-              let safetyBackupUri: string;
+      Alert.alert(t.dataBackup.restoreConfirmTitle, t.dataBackup.restoreConfirmMsg, [
+        { text: t.common.cancel, style: 'cancel' },
+        {
+          text: t.dataBackup.restoreConfirmBtn,
+          style: 'destructive',
+          onPress: async () => {
+            let safetyBackupUri: string;
+            try {
+              safetyBackupUri = await createPreRestoreSafetyBackup();
+            } catch (safetyError) {
+              console.error('Falha ao criar backup de segurança:', safetyError);
+              Alert.alert(
+                t.dataBackup.restoreCancelledTitle,
+                t.dataBackup.safetyBackupErrorMsg
+              );
+              return;
+            }
+
+            const importResult = localDbService.importDatabaseJSON(parsedData);
+            if (importResult.success) {
               try {
-                safetyBackupUri = await createPreRestoreSafetyBackup();
-              } catch (safetyError) {
-                console.error('Falha ao criar backup de segurança:', safetyError);
-                Alert.alert(
-                  'Restauração Cancelada',
-                  'Não foi possível criar o arquivo de backup de segurança antes de restaurar. Seus dados atuais não foram alterados.'
-                );
-                return;
-              }
-
-              const importResult = localDbService.importDatabaseJSON(parsedData);
-              if (importResult.success) {
-                try {
-                  const rawSettings = parsedData?.settings;
-                  if (rawSettings && typeof rawSettings === 'object') {
-                    settingsService.updateSettings({
-                      athleteName:
-                        typeof rawSettings.athleteName === 'string' &&
-                        rawSettings.athleteName.trim()
-                          ? rawSettings.athleteName.trim()
-                          : DEFAULT_SETTINGS.athleteName,
-                      weeklyGoal:
-                        Number.isFinite(Number(rawSettings.weeklyGoal)) &&
-                        Number(rawSettings.weeklyGoal) >= 1
-                          ? Number(rawSettings.weeklyGoal)
-                          : DEFAULT_SETTINGS.weeklyGoal,
-                      defaultRestSeconds:
-                        Number.isFinite(Number(rawSettings.defaultRestSeconds)) &&
-                        Number(rawSettings.defaultRestSeconds) > 0
-                          ? Number(rawSettings.defaultRestSeconds)
-                          : DEFAULT_SETTINGS.defaultRestSeconds,
-                      autoStartRestTimer:
-                        typeof rawSettings.autoStartRestTimer === 'boolean'
-                          ? rawSettings.autoStartRestTimer
-                          : DEFAULT_SETTINGS.autoStartRestTimer,
-                      soundAlertEnabled:
-                        typeof rawSettings.soundAlertEnabled === 'boolean'
-                          ? rawSettings.soundAlertEnabled
-                          : DEFAULT_SETTINGS.soundAlertEnabled,
-                      vibrationAlertEnabled:
-                        typeof rawSettings.vibrationAlertEnabled === 'boolean'
-                          ? rawSettings.vibrationAlertEnabled
-                          : DEFAULT_SETTINGS.vibrationAlertEnabled,
-                      weightUnit: rawSettings.weightUnit === 'lb' ? 'lb' : 'kg',
-                      oneRmFormula:
-                        rawSettings.oneRmFormula === 'brzycki' ||
-                        rawSettings.oneRmFormula === 'lander'
-                          ? rawSettings.oneRmFormula
-                          : 'epley',
-                      language:
-                        typeof rawSettings.language === 'string' && rawSettings.language.trim()
-                          ? rawSettings.language.trim()
-                          : DEFAULT_SETTINGS.language,
-                    });
-                  }
-                } catch (settingsErr) {
-                  console.warn(
-                    'Preferências inválidas ignoradas na restauração:',
-                    settingsErr
-                  );
+                const rawSettings = parsedData?.settings;
+                if (rawSettings && typeof rawSettings === 'object') {
+                  settingsService.updateSettings({
+                    athleteName:
+                      typeof rawSettings.athleteName === 'string' &&
+                      rawSettings.athleteName.trim()
+                        ? rawSettings.athleteName.trim()
+                        : DEFAULT_SETTINGS.athleteName,
+                    weeklyGoal:
+                      Number.isFinite(Number(rawSettings.weeklyGoal)) &&
+                      Number(rawSettings.weeklyGoal) >= 1
+                        ? Number(rawSettings.weeklyGoal)
+                        : DEFAULT_SETTINGS.weeklyGoal,
+                    defaultRestSeconds:
+                      Number.isFinite(Number(rawSettings.defaultRestSeconds)) &&
+                      Number(rawSettings.defaultRestSeconds) > 0
+                        ? Number(rawSettings.defaultRestSeconds)
+                        : DEFAULT_SETTINGS.defaultRestSeconds,
+                    autoStartRestTimer:
+                      typeof rawSettings.autoStartRestTimer === 'boolean'
+                        ? rawSettings.autoStartRestTimer
+                        : DEFAULT_SETTINGS.autoStartRestTimer,
+                    soundAlertEnabled:
+                      typeof rawSettings.soundAlertEnabled === 'boolean'
+                        ? rawSettings.soundAlertEnabled
+                        : DEFAULT_SETTINGS.soundAlertEnabled,
+                    vibrationAlertEnabled:
+                      typeof rawSettings.vibrationAlertEnabled === 'boolean'
+                        ? rawSettings.vibrationAlertEnabled
+                        : DEFAULT_SETTINGS.vibrationAlertEnabled,
+                    weightUnit: rawSettings.weightUnit === 'lb' ? 'lb' : 'kg',
+                    oneRmFormula:
+                      rawSettings.oneRmFormula === 'brzycki' ||
+                      rawSettings.oneRmFormula === 'lander'
+                        ? rawSettings.oneRmFormula
+                        : 'epley',
+                    language:
+                      typeof rawSettings.language === 'string' && rawSettings.language.trim()
+                        ? rawSettings.language.trim()
+                        : DEFAULT_SETTINGS.language,
+                  });
                 }
-
-                Alert.alert(
-                  'Backup Restaurado',
-                  `Seus dados foram restaurados com sucesso.\n\nBackup de segurança salvo em:\n${safetyBackupUri}`
-                );
-              } else {
-                Alert.alert(
-                  'Erro na Importação',
-                  importResult.error ||
-                    'O arquivo selecionado não contém um formato de backup válido.'
-                );
+              } catch (settingsErr) {
+                console.warn('Preferências inválidas ignoradas na restauração:', settingsErr);
               }
-            },
+
+              Alert.alert(
+                t.dataBackup.restoreSuccessTitle,
+                t.dataBackup.restoreSuccessMsg(safetyBackupUri)
+              );
+            } else {
+              Alert.alert(
+                t.dataBackup.importErrorTitle,
+                importResult.error || t.dataBackup.invalidFormatMsg
+              );
+            }
           },
-        ]
-      );
+        },
+      ]);
     } catch (error) {
       console.error('Erro ao importar backup:', error);
-      Alert.alert('Erro', 'Falha ao ler o arquivo JSON de backup selecionado.');
+      Alert.alert(t.common.errorTitle, t.dataBackup.readErrorMsg);
     }
   };
 
   // 3. Redefinir Tudo
   const handleResetAll = () => {
-    Alert.alert(
-      'Redefinir Tudo',
-      'Tem certeza que deseja apagar TODOS os exercícios, treinos e históricos do aplicativo? Esta ação não pode ser desfeita.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Apagar Todos os Dados',
-          style: 'destructive',
-          onPress: () => {
-            const success = localDbService.resetDatabaseData();
-            settingsService.resetSettings();
-            if (success) {
-              Alert.alert('Banco Limpo', 'Todos os dados foram excluídos.');
-              router.replace('/');
-            } else {
-              Alert.alert('Erro', 'Falha ao resetar os dados.');
-            }
-          },
+    Alert.alert(t.dataBackup.resetConfirmTitle, t.dataBackup.resetConfirmMsg, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: t.dataBackup.resetConfirmBtn,
+        style: 'destructive',
+        onPress: () => {
+          const success = localDbService.resetDatabaseData();
+          settingsService.resetSettings();
+          if (success) {
+            Alert.alert(t.dataBackup.resetSuccessTitle, t.dataBackup.resetSuccessMsg);
+            router.replace('/');
+          } else {
+            Alert.alert(t.common.errorTitle, t.dataBackup.resetErrorMsg);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   return (
@@ -210,14 +197,14 @@ export default function DataBackupScreen() {
       {/* Botão Voltar */}
       <TouchableOpacity style={styles.backHeader} onPress={() => router.back()}>
         <Ionicons name="chevron-back" size={22} color="#00ff00" />
-        <Text style={styles.backHeaderText}>Configurações</Text>
+        <Text style={styles.backHeaderText}>{t.dataBackup.backSettings}</Text>
       </TouchableOpacity>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.pageTitle}>Dados e backup</Text>
+        <Text style={styles.pageTitle}>{t.dataBackup.pageTitle}</Text>
 
         {/* Seção 1: Fazer backup */}
-        <Text style={styles.sectionLabel}>Fazer backup</Text>
+        <Text style={styles.sectionLabel}>{t.dataBackup.backupSection}</Text>
         <View style={styles.groupCard}>
           <TouchableOpacity
             style={styles.rowItem}
@@ -227,13 +214,13 @@ export default function DataBackupScreen() {
             <View style={[styles.iconBox, { backgroundColor: '#3B82F6' }]}>
               <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
             </View>
-            <Text style={styles.rowTitle}>Exportar backup (JSON)</Text>
+            <Text style={styles.rowTitle}>{t.dataBackup.exportRowTitle}</Text>
             <Ionicons name="chevron-forward" size={18} color="#64748B" />
           </TouchableOpacity>
         </View>
 
         {/* Seção 2: Trazer dados */}
-        <Text style={styles.sectionLabel}>Trazer dados</Text>
+        <Text style={styles.sectionLabel}>{t.dataBackup.importSection}</Text>
         <View style={styles.groupCard}>
           <TouchableOpacity
             style={styles.rowItem}
@@ -244,7 +231,7 @@ export default function DataBackupScreen() {
               <Ionicons name="cloud-download-outline" size={18} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Importar backup (JSON)</Text>
+              <Text style={styles.rowTitle}>{t.dataBackup.importRowTitle}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#64748B" />
           </TouchableOpacity>
@@ -255,18 +242,15 @@ export default function DataBackupScreen() {
             style={styles.rowItem}
             activeOpacity={0.7}
             onPress={() =>
-              Alert.alert(
-                'Em Breve',
-                'A importação direta de outros apps estará disponível nas próximas versões.'
-              )
+              Alert.alert(t.dataBackup.comingSoonTitle, t.dataBackup.comingSoonMsg)
             }
           >
             <View style={[styles.iconBox, { backgroundColor: '#06B6D4' }]}>
               <Ionicons name="download-outline" size={18} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Importar de outro aplicativo</Text>
-              <Text style={styles.rowSub}>FitNotes, Strong, Hevy ou Apple Saúde</Text>
+              <Text style={styles.rowTitle}>{t.dataBackup.importOtherTitle}</Text>
+              <Text style={styles.rowSub}>{t.dataBackup.importOtherSub}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#64748B" />
           </TouchableOpacity>
@@ -282,7 +266,7 @@ export default function DataBackupScreen() {
             <View style={[styles.iconBox, { backgroundColor: '#EF4444' }]}>
               <Ionicons name="trash-outline" size={18} color="#FFFFFF" />
             </View>
-            <Text style={styles.resetText}>Redefinir tudo</Text>
+            <Text style={styles.resetText}>{t.dataBackup.resetRowTitle}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

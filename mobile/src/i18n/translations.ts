@@ -230,6 +230,41 @@ export interface TranslationDictionary {
     createdMsg: string;
     saveErrorTitle: string;
   };
+  dataBackup: {
+    backSettings: string;
+    pageTitle: string;
+    backupSection: string;
+    exportRowTitle: string;
+    importSection: string;
+    importRowTitle: string;
+    importOtherTitle: string;
+    importOtherSub: string;
+    resetRowTitle: string;
+    storageErrorTitle: string;
+    storageErrorMsg: string;
+    exportDialogTitle: string;
+    backupCreatedTitle: string;
+    backupCreatedMsg: (uri: string) => string;
+    exportErrorMsg: string;
+    restoreConfirmTitle: string;
+    restoreConfirmMsg: string;
+    restoreConfirmBtn: string;
+    restoreCancelledTitle: string;
+    safetyBackupErrorMsg: string;
+    restoreSuccessTitle: string;
+    restoreSuccessMsg: (uri: string) => string;
+    importErrorTitle: string;
+    invalidFormatMsg: string;
+    readErrorMsg: string;
+    resetConfirmTitle: string;
+    resetConfirmMsg: string;
+    resetConfirmBtn: string;
+    resetSuccessTitle: string;
+    resetSuccessMsg: string;
+    resetErrorMsg: string;
+    comingSoonTitle: string;
+    comingSoonMsg: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -493,6 +528,46 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       createdMsg: 'Exercício cadastrado com sucesso!',
       saveErrorTitle: 'Erro ao Salvar',
     },
+    dataBackup: {
+      backSettings: 'Configurações',
+      pageTitle: 'Dados e backup',
+      backupSection: 'Fazer backup',
+      exportRowTitle: 'Exportar backup (JSON)',
+      importSection: 'Trazer dados',
+      importRowTitle: 'Importar backup (JSON)',
+      importOtherTitle: 'Importar de outro aplicativo',
+      importOtherSub: 'FitNotes, Strong, Hevy ou Apple Saúde',
+      resetRowTitle: 'Redefinir tudo',
+      storageErrorTitle: 'Erro de Armazenamento',
+      storageErrorMsg: 'Não foi possível acessar a pasta de arquivos do dispositivo.',
+      exportDialogTitle: 'Exportar Backup do GymTracker',
+      backupCreatedTitle: 'Backup Criado',
+      backupCreatedMsg: (uri) => `Arquivo salvo em: ${uri}`,
+      exportErrorMsg: 'Não foi possível gerar o arquivo de backup.',
+      restoreConfirmTitle: 'Restaurar Backup',
+      restoreConfirmMsg:
+        'A importação irá substituir os exercícios, rotinas e histórico atuais. Um backup automático de segurança do estado atual será salvo antes da restauração. Deseja continuar?',
+      restoreConfirmBtn: 'Restaurar',
+      restoreCancelledTitle: 'Restauração Cancelada',
+      safetyBackupErrorMsg:
+        'Não foi possível criar o arquivo de backup de segurança antes de restaurar. Seus dados atuais não foram alterados.',
+      restoreSuccessTitle: 'Backup Restaurado',
+      restoreSuccessMsg: (uri) =>
+        `Seus dados foram restaurados com sucesso.\n\nBackup de segurança salvo em:\n${uri}`,
+      importErrorTitle: 'Erro na Importação',
+      invalidFormatMsg: 'O arquivo selecionado não contém um formato de backup válido.',
+      readErrorMsg: 'Falha ao ler o arquivo JSON de backup selecionado.',
+      resetConfirmTitle: 'Redefinir Tudo',
+      resetConfirmMsg:
+        'Tem certeza que deseja apagar TODOS os exercícios, treinos e históricos do aplicativo? Esta ação não pode ser desfeita.',
+      resetConfirmBtn: 'Apagar Todos os Dados',
+      resetSuccessTitle: 'Banco Limpo',
+      resetSuccessMsg: 'Todos os dados foram excluídos.',
+      resetErrorMsg: 'Falha ao resetar os dados.',
+      comingSoonTitle: 'Em Breve',
+      comingSoonMsg:
+        'A importação direta de outros apps estará disponível nas próximas versões.',
+    },
   },
   en: {
     tabs: {
@@ -753,6 +828,45 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       nameRequiredMsg: 'Please enter an exercise name.',
       createdMsg: 'Exercise created successfully!',
       saveErrorTitle: 'Save Error',
+    },
+    dataBackup: {
+      backSettings: 'Settings',
+      pageTitle: 'Data & backup',
+      backupSection: 'Back up',
+      exportRowTitle: 'Export backup (JSON)',
+      importSection: 'Import data',
+      importRowTitle: 'Import backup (JSON)',
+      importOtherTitle: 'Import from another app',
+      importOtherSub: 'FitNotes, Strong, Hevy, or Apple Health',
+      resetRowTitle: 'Reset everything',
+      storageErrorTitle: 'Storage Error',
+      storageErrorMsg: 'Could not access the device storage folder.',
+      exportDialogTitle: 'Export GymTracker Backup',
+      backupCreatedTitle: 'Backup Created',
+      backupCreatedMsg: (uri) => `File saved to: ${uri}`,
+      exportErrorMsg: 'Could not generate the backup file.',
+      restoreConfirmTitle: 'Restore Backup',
+      restoreConfirmMsg:
+        'Importing will replace your current exercises, routines, and history. An automatic safety backup of your current state will be saved before restoring. Do you want to continue?',
+      restoreConfirmBtn: 'Restore',
+      restoreCancelledTitle: 'Restore Cancelled',
+      safetyBackupErrorMsg:
+        'Could not create the safety backup file before restoring. Your current data has not been changed.',
+      restoreSuccessTitle: 'Backup Restored',
+      restoreSuccessMsg: (uri) =>
+        `Your data has been restored successfully.\n\nSafety backup saved to:\n${uri}`,
+      importErrorTitle: 'Import Error',
+      invalidFormatMsg: 'The selected file does not contain a valid backup format.',
+      readErrorMsg: 'Failed to read the selected backup JSON file.',
+      resetConfirmTitle: 'Reset Everything',
+      resetConfirmMsg:
+        'Are you sure you want to delete ALL exercises, workouts, and history from the app? This action cannot be undone.',
+      resetConfirmBtn: 'Delete All Data',
+      resetSuccessTitle: 'Database Cleared',
+      resetSuccessMsg: 'All data has been deleted.',
+      resetErrorMsg: 'Failed to reset data.',
+      comingSoonTitle: 'Coming Soon',
+      comingSoonMsg: 'Direct import from other apps will be available in future versions.',
     },
   },
 };
