@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Exercise } from '../services/localDbService';
 import { MuscleGroupIcon } from './MuscleGroupIcon';
 import { ExerciseMediaPreview } from './ExerciseMediaPreview';
+import { translateCategory } from '../i18n/translations';
+import { useTranslations } from '../i18n/useTranslations';
 
 interface ExerciseDetailModalProps {
   exercise: Exercise | null;
@@ -14,6 +16,7 @@ interface ExerciseDetailModalProps {
 type DetailTab = 'overview' | 'instructions';
 
 export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalProps) {
+  const { t, language } = useTranslations();
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [contentFit, setContentFit] = useState<'contain' | 'cover'>('contain');
 
@@ -24,6 +27,8 @@ export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalPr
   }, [exercise]);
 
   if (!exercise) return null;
+
+  const translatedCategory = translateCategory(exercise.category, language);
 
   return (
     <Modal
@@ -65,7 +70,7 @@ export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalPr
 
           <View style={styles.badgesRow}>
             <View style={styles.catBadge}>
-              <Text style={styles.catBadgeText}>{exercise.category.toUpperCase()}</Text>
+              <Text style={styles.catBadgeText}>{translatedCategory.toUpperCase()}</Text>
             </View>
 
             {!!exercise.equipment && (
@@ -83,7 +88,7 @@ export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalPr
               onPress={() => setActiveTab('overview')}
             >
               <Text style={[styles.tabText, activeTab === 'overview' && styles.tabTextActive]}>
-                VISÃO GERAL
+                {t.exerciseDetail.tabOverview}
               </Text>
             </TouchableOpacity>
 
@@ -94,7 +99,7 @@ export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalPr
               <Text
                 style={[styles.tabText, activeTab === 'instructions' && styles.tabTextActive]}
               >
-                INSTRUÇÕES
+                {t.exerciseDetail.tabInstructions}
               </Text>
             </TouchableOpacity>
           </View>
@@ -105,26 +110,28 @@ export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalPr
           >
             {activeTab === 'overview' && (
               <View>
-                <Text style={styles.sectionHeader}>MÚSCULOS</Text>
+                <Text style={styles.sectionHeader}>{t.exerciseDetail.musclesSection}</Text>
 
                 <View style={styles.muscleCard}>
                   <MuscleGroupIcon category={exercise.category} size={50} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.musclePrimaryTitle}>{exercise.category}</Text>
+                    <Text style={styles.musclePrimaryTitle}>{translatedCategory}</Text>
                     <Text style={styles.muscleTargetSubtitle}>
-                      {exercise.target_muscle || exercise.category}
+                      {exercise.target_muscle || translatedCategory}
                     </Text>
                   </View>
                   <View style={styles.primaryTag}>
-                    <Text style={styles.primaryTagText}>PRIMÁRIO</Text>
+                    <Text style={styles.primaryTagText}>{t.exerciseDetail.primaryBadge}</Text>
                   </View>
                 </View>
 
-                <Text style={[styles.sectionHeader, { marginTop: 18 }]}>RESUMO</Text>
+                <Text style={[styles.sectionHeader, { marginTop: 18 }]}>
+                  {t.exerciseDetail.summarySection}
+                </Text>
                 <Text style={styles.summaryText}>
                   {exercise.instructions && exercise.instructions.trim().length > 0
                     ? exercise.instructions
-                    : 'Execute o movimento com amplitude completa e controle na fase excêntrica.'}
+                    : t.exerciseDetail.defaultSummary}
                 </Text>
               </View>
             )}
@@ -134,7 +141,7 @@ export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalPr
                 <Text style={styles.instructionsText}>
                   {exercise.instructions && exercise.instructions.trim().length > 0
                     ? exercise.instructions
-                    : '1. Posicione-se com postura estável e escápulas encaixadas.\n2. Execute a fase concêntrica com controle.\n3. Retorne devagar mantendo tensão no músculo alvo.'}
+                    : t.exerciseDetail.defaultInstructions}
                 </Text>
               </View>
             )}

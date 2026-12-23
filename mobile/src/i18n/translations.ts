@@ -402,6 +402,15 @@ export interface TranslationDictionary {
     cancel: string;
     save: string;
   };
+  exerciseDetail: {
+    tabOverview: string;
+    tabInstructions: string;
+    musclesSection: string;
+    primaryBadge: string;
+    summarySection: string;
+    defaultSummary: string;
+    defaultInstructions: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -859,6 +868,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       cancel: 'Cancelar',
       save: 'Salvar',
     },
+    exerciseDetail: {
+      tabOverview: 'VISÃO GERAL',
+      tabInstructions: 'INSTRUÇÕES',
+      musclesSection: 'MÚSCULOS',
+      primaryBadge: 'PRIMÁRIO',
+      summarySection: 'RESUMO',
+      defaultSummary:
+        'Execute o movimento com amplitude completa e controle na fase excêntrica.',
+      defaultInstructions:
+        '1. Posicione-se com postura estável e escápulas encaixadas.\n2. Execute a fase concêntrica com controle.\n3. Retorne devagar mantendo tensão no músculo alvo.',
+    },
   },
   en: {
     tabs: {
@@ -1308,6 +1328,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       restLabel: 'REST (SECONDS)',
       cancel: 'Cancel',
       save: 'Save',
+    },
+    exerciseDetail: {
+      tabOverview: 'OVERVIEW',
+      tabInstructions: 'INSTRUCTIONS',
+      musclesSection: 'MUSCLES',
+      primaryBadge: 'PRIMARY',
+      summarySection: 'SUMMARY',
+      defaultSummary:
+        'Perform the movement with full range of motion and control on the eccentric phase.',
+      defaultInstructions:
+        '1. Set up with a stable posture and retracted scapulae.\n2. Perform the concentric phase with control.\n3. Return slowly while keeping tension on the target muscle.',
     },
   },
 };
