@@ -369,6 +369,9 @@ export interface TranslationDictionary {
     pickerSearchPlaceholder: string;
     sessionCountShort: (count: number) => string;
     chartSetsCount: (count: number) => string;
+    chartEmptyTitle: string;
+    chartEmptySubtitle: string;
+    chartSinglePointHint: string;
   };
   progression: {
     headerTitle: string;
@@ -390,6 +393,14 @@ export interface TranslationDictionary {
     viewLabel: string;
     sortCategories: string;
     noCategoriesFound: string;
+  };
+  editRoutineExercise: {
+    title: string;
+    setsLabel: string;
+    repsLabel: string;
+    restLabel: string;
+    cancel: string;
+    save: string;
   };
 }
 
@@ -808,6 +819,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pickerSearchPlaceholder: 'Buscar exercício com histórico...',
       sessionCountShort: (count) => (count === 1 ? '1 sessão' : `${count} sessões`),
       chartSetsCount: (count) => (count === 1 ? '1 série' : `${count} séries`),
+      chartEmptyTitle: 'Sem registros para este exercício',
+      chartEmptySubtitle:
+        'Conclua pelo menos uma sessão com este exercício para acompanhar sua evolução.',
+      chartSinglePointHint:
+        'Registre mais uma sessão deste exercício para traçar a linha de evolução.',
     },
     progression: {
       headerTitle: 'Estatísticas & Evolução',
@@ -834,6 +850,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       viewLabel: 'VISUALIZAÇÃO:',
       sortCategories: 'Categorias',
       noCategoriesFound: 'Nenhuma categoria encontrada.',
+    },
+    editRoutineExercise: {
+      title: 'Editar Exercício',
+      setsLabel: 'SÉRIES',
+      repsLabel: 'REPETIÇÕES',
+      restLabel: 'DESCANSO (SEGUNDOS)',
+      cancel: 'Cancelar',
+      save: 'Salvar',
     },
   },
   en: {
@@ -1246,6 +1270,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pickerSearchPlaceholder: 'Search exercise with history...',
       sessionCountShort: (count) => (count === 1 ? '1 session' : `${count} sessions`),
       chartSetsCount: (count) => (count === 1 ? '1 set' : `${count} sets`),
+      chartEmptyTitle: 'No records for this exercise',
+      chartEmptySubtitle:
+        'Finish at least one session with this exercise to track your progress.',
+      chartSinglePointHint: 'Log one more session for this exercise to draw the trend line.',
     },
     progression: {
       headerTitle: 'Stats & Progression',
@@ -1272,6 +1300,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       viewLabel: 'VIEW:',
       sortCategories: 'Categories',
       noCategoriesFound: 'No categories found.',
+    },
+    editRoutineExercise: {
+      title: 'Edit Exercise',
+      setsLabel: 'SETS',
+      repsLabel: 'REPS',
+      restLabel: 'REST (SECONDS)',
+      cancel: 'Cancel',
+      save: 'Save',
     },
   },
 };

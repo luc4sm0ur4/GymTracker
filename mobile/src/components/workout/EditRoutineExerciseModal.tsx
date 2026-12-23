@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput } from 'react-native';
 import { RoutineExercise } from '../../services/localDbService';
 import { settingsService } from '../../services/settingsService';
+import { useTranslations } from '../../i18n/useTranslations';
 
 interface EditRoutineExerciseModalProps {
   exercise: RoutineExercise | null;
@@ -14,6 +15,7 @@ export function EditRoutineExerciseModal({
   onClose,
   onSave,
 }: EditRoutineExerciseModalProps) {
+  const { t } = useTranslations();
   const [editSets, setEditSets] = useState('3');
   const [editReps, setEditReps] = useState('10');
   const [editRest, setEditRest] = useState('60');
@@ -43,11 +45,11 @@ export function EditRoutineExerciseModal({
     >
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Editar Exercício</Text>
+          <Text style={styles.modalTitle}>{t.editRoutineExercise.title}</Text>
           <Text style={styles.modalSubTitle}>{exercise?.exercise_details?.name}</Text>
 
           <View style={styles.modalField}>
-            <Text style={styles.fieldLabel}>SÉRIES</Text>
+            <Text style={styles.fieldLabel}>{t.editRoutineExercise.setsLabel}</Text>
             <TextInput
               style={styles.modalInput}
               keyboardType="numeric"
@@ -57,12 +59,12 @@ export function EditRoutineExerciseModal({
           </View>
 
           <View style={styles.modalField}>
-            <Text style={styles.fieldLabel}>REPETIÇÕES</Text>
+            <Text style={styles.fieldLabel}>{t.editRoutineExercise.repsLabel}</Text>
             <TextInput style={styles.modalInput} value={editReps} onChangeText={setEditReps} />
           </View>
 
           <View style={styles.modalField}>
-            <Text style={styles.fieldLabel}>DESCANSO (SEGUNDOS)</Text>
+            <Text style={styles.fieldLabel}>{t.editRoutineExercise.restLabel}</Text>
             <TextInput
               style={styles.modalInput}
               keyboardType="numeric"
@@ -73,11 +75,11 @@ export function EditRoutineExerciseModal({
 
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.modalCancelBtn} onPress={onClose}>
-              <Text style={styles.modalCancelText}>Cancelar</Text>
+              <Text style={styles.modalCancelText}>{t.editRoutineExercise.cancel}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.modalSaveBtn} onPress={handleConfirm}>
-              <Text style={styles.modalSaveText}>Salvar</Text>
+              <Text style={styles.modalSaveText}>{t.editRoutineExercise.save}</Text>
             </TouchableOpacity>
           </View>
         </View>

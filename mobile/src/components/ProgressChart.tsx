@@ -11,6 +11,7 @@ import Svg, {
   G,
 } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslations } from '../i18n/useTranslations';
 
 export interface ChartDataPoint {
   date: string;
@@ -32,6 +33,7 @@ export function ProgressChart({
   accentColor = '#00ff00',
   metricTitle,
 }: ProgressChartProps) {
+  const { t, language } = useTranslations();
   const [chartWidth, setChartWidth] = useState<number>(0);
   const [selectedIndex, setSelectedIndex] = useState<number>(Math.max(0, data.length - 1));
 
@@ -100,9 +102,9 @@ export function ProgressChart({
           )} L ${coords[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
         : '';
 
-    const yTicks = [0, 0.5, 1].map((t) => {
-      const val = domainMin + t * domainSpan;
-      const y = padTop + plotHeight - t * plotHeight;
+    const yTicks = [0, 0.5, 1].map((tickPos) => {
+      const val = domainMin + tickPos * domainSpan;
+      const y = padTop + plotHeight - tickPos * plotHeight;
       return {
         y,
         label: val >= 1000 ? `${(val / 1000).toFixed(1)}t` : `${Math.round(val)}`,
@@ -129,10 +131,8 @@ export function ProgressChart({
     return (
       <View style={styles.emptyContainer}>
         <Ionicons name="analytics-outline" size={34} color="#334155" />
-        <Text style={styles.emptyTitle}>Sem registros para este exercício</Text>
-        <Text style={styles.emptySubtitle}>
-          Conclua pelo menos uma sessão com este exercício para acompanhar sua evolução.
-        </Text>
+        <Text style={styles.emptyTitle}>{t.progress.chartEmptyTitle}</Text>
+        <Text style={styles.emptySubtitle}>{t.progress.chartEmptySubtitle}</Text>
       </View>
     );
   }
@@ -152,7 +152,7 @@ export function ProgressChart({
           </Text>
           <View style={styles.inspectorValueRow}>
             <Text style={[styles.inspectorValue, { color: accentColor }]}>
-              {activeItem.value.toLocaleString('pt-BR')} {unit}
+              {activeItem.value.toLocaleString(language === 'en' ? 'en-US' : 'pt-BR')} {unit}
             </Text>
 
             {delta !== null && delta !== 0 && (
@@ -296,9 +296,7 @@ export function ProgressChart({
       )}
 
       {data.length === 1 && (
-        <Text style={styles.singlePointHint}>
-          Registre mais uma sessão deste exercício para traçar a linha de evolução.
-        </Text>
+        <Text style={styles.singlePointHint}>{t.progress.chartSinglePointHint}</Text>
       )}
     </View>
   );
