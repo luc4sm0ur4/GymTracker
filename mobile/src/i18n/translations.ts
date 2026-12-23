@@ -290,6 +290,26 @@ export interface TranslationDictionary {
     deleteMsg: string;
     removeBtn: string;
   };
+  exercises: {
+    headerTitle: string;
+    catalogCount: (count: number) => string;
+    exerciseCount: (count: number) => string;
+    searchInGroup: (group: string) => string;
+    searchAll: string;
+    targetLabel: (muscle: string) => string;
+    emptyFiltered: string;
+    clearEquipmentFilter: string;
+    editModalTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    muscleGroupLabel: string;
+    equipmentLabel: string;
+    nameBlankMsg: string;
+    updateErrorMsg: string;
+    deleteTitle: string;
+    deleteMsg: (name: string) => string;
+    deleteErrorFallback: string;
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -497,6 +517,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       Cardio: 'Cardio',
       Pernas: 'Pernas',
       Outro: 'Outro',
+      Geral: 'Geral',
     },
     equipments: {
       Barra: 'Barra',
@@ -618,6 +639,26 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       deleteTitle: 'Excluir Registro',
       deleteMsg: 'Deseja remover esta pesagem do histórico?',
       removeBtn: 'Remover',
+    },
+    exercises: {
+      headerTitle: 'Exercícios',
+      catalogCount: (count) => `${count} no catálogo`,
+      exerciseCount: (count) => (count === 1 ? '1 exercício' : `${count} exercícios`),
+      searchInGroup: (group) => `Buscar em ${group}...`,
+      searchAll: 'Buscar em todos os exercícios...',
+      targetLabel: (muscle) => `Alvo: ${muscle}`,
+      emptyFiltered: 'Nenhum exercício encontrado com os filtros atuais.',
+      clearEquipmentFilter: 'Limpar filtro de equipamento',
+      editModalTitle: 'Editar Exercício',
+      nameLabel: 'NOME DO EXERCÍCIO',
+      namePlaceholder: 'Ex: Supino Reto',
+      muscleGroupLabel: 'GRUPO MUSCULAR',
+      equipmentLabel: 'EQUIPAMENTO',
+      nameBlankMsg: 'O nome do exercício não pode ficar em branco.',
+      updateErrorMsg: 'Não foi possível atualizar o exercício.',
+      deleteTitle: 'Excluir Exercício',
+      deleteMsg: (name) => `Tem certeza que deseja apagar "${name}"?`,
+      deleteErrorFallback: 'Erro ao excluir.',
     },
   },
   en: {
@@ -824,6 +865,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       Cardio: 'Cardio',
       Pernas: 'Legs',
       Outro: 'Other',
+      Geral: 'General',
     },
     equipments: {
       Barra: 'Barbell',
@@ -943,6 +985,26 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       deleteTitle: 'Delete Entry',
       deleteMsg: 'Remove this weigh-in from history?',
       removeBtn: 'Remove',
+    },
+    exercises: {
+      headerTitle: 'Exercises',
+      catalogCount: (count) => `${count} in catalog`,
+      exerciseCount: (count) => (count === 1 ? '1 exercise' : `${count} exercises`),
+      searchInGroup: (group) => `Search in ${group}...`,
+      searchAll: 'Search all exercises...',
+      targetLabel: (muscle) => `Target: ${muscle}`,
+      emptyFiltered: 'No exercises found with the current filters.',
+      clearEquipmentFilter: 'Clear equipment filter',
+      editModalTitle: 'Edit Exercise',
+      nameLabel: 'EXERCISE NAME',
+      namePlaceholder: 'e.g. Barbell Bench Press',
+      muscleGroupLabel: 'MUSCLE GROUP',
+      equipmentLabel: 'EQUIPMENT',
+      nameBlankMsg: 'Exercise name cannot be blank.',
+      updateErrorMsg: 'Could not update the exercise.',
+      deleteTitle: 'Delete Exercise',
+      deleteMsg: (name) => `Are you sure you want to delete "${name}"?`,
+      deleteErrorFallback: 'Error deleting exercise.',
     },
   },
 };
